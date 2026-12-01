@@ -36,7 +36,9 @@
     <script>
       (function () {
         try {
-          var theme = localStorage.getItem('cl_employee_portal_theme');
+          var raw = String(localStorage.getItem('cl_employee_portal_theme') || '').toLowerCase();
+          var map = { corporate: 'light', nord: 'light', autumn: 'light', cupcake: 'light', business: 'dark', night: 'dark', forest: 'dark', sunset: 'dark', aqua: 'dark', aurora: 'dark' };
+          var theme = map[raw] || raw;
           if (theme === 'light' || theme === 'dark' || theme === 'kawaii') {
             document.documentElement.dataset.theme = theme;
             document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';

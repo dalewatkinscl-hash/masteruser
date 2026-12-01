@@ -81,6 +81,18 @@ export default function KudosWelcomeModal({ uid }) {
     setOpen(false);
   };
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        dismiss();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, uid, items]);
+
   const current = items[index];
   if (!open || !current) return null;
 
@@ -100,7 +112,7 @@ export default function KudosWelcomeModal({ uid }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="kudos-welcome-title"
-        className="relative w-full max-w-md rounded-2xl border border-[#1a2540] bg-[#0b1220] shadow-2xl overflow-hidden"
+        className="relative w-full max-w-md rounded-2xl border border-cl-border bg-cl-elevated shadow-2xl overflow-hidden text-cl-fg"
       >
         <div
           className="absolute inset-x-0 top-0 h-32 opacity-80"
@@ -114,22 +126,22 @@ export default function KudosWelcomeModal({ uid }) {
             <KudosBadgeGraphic badgeType={current.badgeType} size="xl" gifUrl={current.gifUrl} />
           </div>
 
-          <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-slate-500 mb-2">
+          <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-cl-muted mb-2">
             You’ve received kudos
           </p>
-          <h2 id="kudos-welcome-title" className="text-2xl font-semibold text-white mb-1">
+          <h2 id="kudos-welcome-title" className="text-2xl font-semibold text-cl-fg mb-1">
             {current.badgeLabel || graphic.label}
           </h2>
-          <p className="text-sm text-slate-400 mb-4">
-            From <span className="text-slate-200 font-medium">{current.fromName || 'a colleague'}</span>
+          <p className="text-sm text-cl-muted mb-4">
+            From <span className="text-cl-fg font-medium">{current.fromName || 'a colleague'}</span>
           </p>
 
-          <blockquote className="rounded-xl border border-[#1a2540] bg-[#060e1a] px-4 py-3 text-sm text-slate-200 leading-relaxed">
+          <blockquote className="rounded-xl border border-cl-border bg-cl-surface px-4 py-3 text-sm text-cl-fg leading-relaxed">
             “{current.message}”
           </blockquote>
 
           {hasMore && (
-            <p className="text-xs text-slate-500 mt-3">
+            <p className="text-xs text-cl-muted mt-3">
               {index + 1} of {items.length} new kudos today
             </p>
           )}
@@ -139,7 +151,7 @@ export default function KudosWelcomeModal({ uid }) {
               <button
                 type="button"
                 onClick={() => setIndex((value) => value + 1)}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+                className="cl-keep-white px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
               >
                 Next
               </button>
@@ -147,7 +159,7 @@ export default function KudosWelcomeModal({ uid }) {
               <button
                 type="button"
                 onClick={dismiss}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+                className="cl-keep-white px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
               >
                 Nice!
               </button>
@@ -156,7 +168,7 @@ export default function KudosWelcomeModal({ uid }) {
               <button
                 type="button"
                 onClick={dismiss}
-                className="px-4 py-2 rounded-lg text-sm font-medium border border-[#1a2540] text-slate-300 hover:bg-white/[0.04] transition-colors"
+                className="px-4 py-2 rounded-lg text-sm font-medium border border-cl-border text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover transition-colors"
               >
                 Close
               </button>

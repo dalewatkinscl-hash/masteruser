@@ -50,12 +50,12 @@ import {
   drawChristmasDickOverlay,
 } from '../utils/toolboxKickChristmas';
 import { GameUiBadge, GameUiButton, GameUiPanel } from './gameUi';
+import { TOOLBOX_HALLOWEEN_LIVE_FROM, TOOLBOX_CHRISTMAS_LIVE_FROM } from '../lib/funRotation';
 
 /**
  * Seasonal theme activation dates on normal daily Fun (London day keys).
  */
-export const TOOLBOX_HALLOWEEN_LIVE_FROM = '2026-10-20';
-export const TOOLBOX_CHRISTMAS_LIVE_FROM = '2026-11-11';
+export { TOOLBOX_HALLOWEEN_LIVE_FROM, TOOLBOX_CHRISTMAS_LIVE_FROM };
 
 const GUI_FONT = '"Kenney Future Narrow", "Kenney Future", Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif';
 const GUI_FONT_DISPLAY = '"Kenney Future", "Kenney Future Narrow", Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif';

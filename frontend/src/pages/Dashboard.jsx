@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
+import { PortalShellProvider, usePortalShell } from '../context/PortalShellContext';
+import { useTheme } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
 import AmbientBackground from '../components/AmbientBackground';
 import AppErrorBoundary from '../components/AppErrorBoundary';
 import ThemeToggle from '../components/ThemeToggle';
@@ -11,84 +14,42 @@ import DigitalClock from '../components/DigitalClock';
 import KudosWelcomeModal from '../components/KudosWelcomeModal';
 import CoinAwardToaster from '../components/CoinAwardToaster';
 import KawaiiDecor from '../components/KawaiiDecor';
-import { useTheme } from '../context/ThemeContext';
-import { useLanguage } from '../context/LanguageContext';
-import { canAccessHrPortal } from '../utils/peopleCasesAccess';
-import { canAccessFinanceReports } from '../utils/featureAccess';
 import RolePreviewToolbar from '../components/RolePreviewToolbar';
+import PortalAppSwitcher from '../components/PortalAppSwitcher';
+import QuickSearchModal from '../components/QuickSearchModal';
+import MobileBottomNav from '../components/MobileBottomNav';
+import {
+  AwardIcon,
+  BellIcon,
+  BriefcaseIcon,
+  ChartIcon,
+  ChatBubblesIcon,
+  ChevronDownIcon,
+  ClipboardCheckIcon,
+  CloseIcon,
+  ExternalLinkIcon,
+  FolderCheckIcon,
+  GamepadIcon,
+  HomeIcon,
+  MenuIcon,
+  PhoneIcon,
+  PortalCategoryIcon,
+  SearchIcon,
+  ShieldIcon,
+  SignOutIcon,
+  SlidersIcon,
+  UserCircleIcon,
+  UsersIcon,
+} from '../components/PortalIcons';
+import { getAccessibleExternalPortals } from '../config/portals';
+import { canAccessHrDirectory } from '../utils/employeeProfile';
+import { canAccessAppraisals } from '../utils/appraisals';
+import { canAccessHrCases, canAccessHrPortal } from '../utils/peopleCasesAccess';
+import { canAccessBonusAdmin, canAccessFinanceReports } from '../utils/featureAccess';
+import { canManagePortalAccess } from '../utils/portalAccess';
+import { writeStoredRolePreviewId } from '../utils/rolePreview';
 
-function MenuIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <line x1="3" y1="6" x2="21" y2="6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <line x1="3" y1="12" x2="21" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <line x1="3" y1="18" x2="21" y2="18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function CloseIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function BookOpenIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14.5A1.5 1.5 0 0 1 18.5 20H6.5A2.5 2.5 0 0 1 4 17.5v-11Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ChartIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M4 19V5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M4 19h16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M8 15v-4M12 15V8M16 15v-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function SignOutIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M9 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="m16 17 4-4m0 0-4-4m4 4H9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function UserCircleIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
-      <circle cx="12" cy="9" r="3" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M6.5 19.5a6 6 0 0 1 11 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ShieldIcon({ className }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.35C17.25 22.15 21 17.25 21 12V7l-9-5Z"
-        fill="currentColor"
-        fillOpacity="0.2"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+const OTHER_PORTALS_STORAGE_KEY = 'cl_sidebar_other_portals_open';
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -107,31 +68,87 @@ function useIsDesktop() {
   return isDesktop;
 }
 
-export default function Dashboard() {
+function SidebarSection({ title, showLabels, children }) {
+  return (
+    <div className="space-y-1">
+      {showLabels ? (
+        <p className="px-3 pt-2 pb-1 text-[10px] font-mono uppercase tracking-[0.16em] text-cl-muted/80">
+          {title}
+        </p>
+      ) : (
+        <div className="mx-3 my-2 border-t border-cl-border" />
+      )}
+      {children}
+    </div>
+  );
+}
+
+function DashboardShell() {
   const isDesktop = useIsDesktop();
-  // Mobile: drawer closed by default for full-width content. Desktop: open.
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
     return window.matchMedia('(min-width: 768px)').matches;
   });
+  const [otherPortalsOpen, setOtherPortalsOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(OTHER_PORTALS_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
   const { user, setUser } = useAuth();
   const { isKawaii } = useTheme();
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const {
+    caseActions,
+    canSeeSuggestionBadge,
+    newSuggestionCount,
+    openMultiplayerLobbies,
+    managedStaffSummary,
+    hasManagedStaff,
+    unansweredRollCallCount,
+    setQuickSearchOpen,
+  } = usePortalShell();
 
   useEffect(() => {
-    // When switching to mobile, close the drawer so content is full width.
     if (!isDesktop) setSidebarOpen(false);
     else setSidebarOpen(true);
   }, [isDesktop]);
 
-  // Close mobile drawer after in-app navigation.
   useEffect(() => {
     if (!isDesktop) setSidebarOpen(false);
-  }, [location.pathname, isDesktop]);
+  }, [pathname, isDesktop]);
+
+  useEffect(() => {
+    if (isDesktop || !sidebarOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDesktop, sidebarOpen]);
+
+  const toggleOtherPortals = () => {
+    setOtherPortalsOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(OTHER_PORTALS_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const handleSignOut = async () => {
+    writeStoredRolePreviewId('');
     await fetch('/api/logoutPortalUser', { method: 'POST', credentials: 'include' }).catch(() => {});
     await signOut(auth).catch(() => {});
     setUser(null);
@@ -143,74 +160,58 @@ export default function Dashboard() {
     if (!isDesktop) setSidebarOpen(false);
   };
 
-  const isProfileActive = location.pathname.includes('/profile');
-  const isHrPortalActive = location.pathname.includes('/dashboard/hr');
-  const isReportsActive = location.pathname.includes('/dashboard/reports');
-  const isCoachManagerActive = location.pathname.includes('/dashboard/coach-manager');
-  const showHrPortal = canAccessHrPortal(user);
+  const isAdmin = canManagePortalAccess(user);
+  const canDirectory = canAccessHrDirectory(user);
+  const canCases = canAccessHrCases(user);
+  const canAppraisals = canAccessAppraisals(user);
+  const canBonus = canAccessBonusAdmin(user);
+  const showHrSection = canAccessHrPortal(user);
   const showReports = canAccessFinanceReports(user);
-  const mentoringRole = user?.portalsAccess?.mentoring_app || user?.portalsAccess?.mentor;
-  const hasMentoringAccess = typeof mentoringRole === 'string' && mentoringRole.trim().length > 0;
-  const assessmentRole = user?.portalsAccess?.assessment_app;
-  const hasAssessmentAccess = typeof assessmentRole === 'string' && assessmentRole.trim().length > 0;
-  const routesRole = user?.portalsAccess?.routes_app;
-  const hasRoutesAccess = typeof routesRole === 'string' && routesRole.trim().length > 0;
-  const hrRole = user?.portalsAccess?.hr_app;
-  const hasHrAccess = typeof hrRole === 'string' && hrRole.trim().length > 0;
-  const cpcRole = user?.portalsAccess?.cpc_app;
-  const hasCpcAccess = typeof cpcRole === 'string' && cpcRole.trim().length > 0;
-  const tyreRole = user?.portalsAccess?.tyre_app;
-  const hasTyreAccess = typeof tyreRole === 'string' && tyreRole.trim().length > 0;
-  const cleaningRole = user?.portalsAccess?.cleaning_app;
-  const hasCleaningAccess = typeof cleaningRole === 'string' && cleaningRole.trim().length > 0;
-  const complianceRole = user?.portalsAccess?.compliance_app;
-  const hasComplianceAccess = typeof complianceRole === 'string' && complianceRole.trim().length > 0;
-  const attendanceRole = user?.portalsAccess?.attendance_app;
-  const hasAttendanceAccess = typeof attendanceRole === 'string' && attendanceRole.trim().length > 0;
-  const trainingRole = user?.portalsAccess?.training_app;
-  const hasTrainingAccess = typeof trainingRole === 'string' && trainingRole.trim().length > 0;
-  const holidaysRole = user?.portalsAccess?.holidays_app;
-  const hasHolidaysAccess = typeof holidaysRole === 'string' && holidaysRole.trim().length > 0;
-  const eventsRole = user?.portalsAccess?.events_app;
-  const hasEventsAccess = typeof eventsRole === 'string' && eventsRole.trim().length > 0;
-  const vehiclesRole = user?.portalsAccess?.vehicles_app;
-  const hasVehiclesAccess = typeof vehiclesRole === 'string' && vehiclesRole.trim().length > 0;
-  const contractsRole = user?.portalsAccess?.contracts_app;
-  const hasContractsAccess = typeof contractsRole === 'string' && contractsRole.trim().length > 0;
+
+  const externalPortals = useMemo(() => getAccessibleExternalPortals(user, t), [user, t]);
   const firstName = (user?.fullName || user?.email || 'there').trim().split(/\s+/)[0];
-
-  const navClass = (active) =>
-    `cl-nav-item ${active ? 'cl-nav-item-active' : ''}`;
-
   const showLabels = isDesktop ? sidebarOpen : true;
+  const navClass = (active) => `cl-nav-item ${active ? 'cl-nav-item-active' : ''}`;
 
-  const portalLinks = [
-    hasAssessmentAccess && { label: t('portal.assessment'), href: 'https://assessments.countrylion.co.uk' },
-    hasAttendanceAccess && { label: t('portal.attendance'), href: 'https://attendance.countrylion.co.uk' },
-    hasCpcAccess && { label: t('portal.cpc'), href: 'https://cpc.countrylion.co.uk' },
-    hasContractsAccess && { label: t('portal.contracts'), href: 'https://contracts.countrylion.co.uk' },
-    hasHrAccess && { label: t('portal.headcount'), href: 'https://headcount.countrylion.co.uk' },
-    hasMentoringAccess && { label: t('portal.mentor'), href: 'https://mentor.countrylion.co.uk' },
-    hasRoutesAccess && { label: t('portal.routes'), href: 'https://routes.countrylion.co.uk' },
-    hasTrainingAccess && { label: t('portal.training'), href: 'https://training.countrylion.co.uk' },
-    hasHolidaysAccess && { label: t('portal.holidays'), href: 'https://holidays.countrylion.co.uk' },
-    hasEventsAccess && { label: t('portal.events'), href: 'https://events.countrylion.co.uk' },
-    hasVehiclesAccess && { label: t('portal.vehicles'), href: 'https://vehicles.countrylion.co.uk' },
-    hasTyreAccess && { label: t('portal.tyres'), href: 'https://tyres.countrylion.co.uk' },
-    hasCleaningAccess && { label: t('portal.cleaning'), href: 'https://cleaning.countrylion.co.uk' },
-    hasComplianceAccess && { label: t('portal.compliance'), href: 'https://compliance.countrylion.co.uk' },
-  ]
-    .filter(Boolean)
-    .sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
+  const pendingCaseCount = Number(caseActions?.badgeCount) || 0;
+  const incomingCovers = managedStaffSummary?.activeIncomingCovers?.length || 0;
+
+  const isHomeActive = pathname.startsWith('/dashboard/home');
+  const isProfileActive = pathname.startsWith('/dashboard/profile');
+  const isTeamActive = pathname.startsWith('/dashboard/team');
+  const isMyCasesActive = pathname.startsWith('/dashboard/my-cases') || pathname.startsWith('/dashboard/bump-card');
+  const isHubActive = pathname.startsWith('/dashboard/hub');
+  const isEmergencyActive = pathname.startsWith('/dashboard/emergency-phone');
+  const isFunActive = pathname.startsWith('/dashboard/fun') && !pathname.startsWith('/dashboard/fun-admin');
+
+  const isHrEmployeesActive = pathname.startsWith('/dashboard/hr/employees');
+  const isHrCasesActive =
+    pathname.startsWith('/dashboard/hr/cases')
+    || pathname.startsWith('/dashboard/hr/vehicle-accidents')
+    || pathname.startsWith('/dashboard/hr/active-disciplinary-measures');
+  const isHrPerformanceActive =
+    pathname.startsWith('/dashboard/hr/appraisals')
+    || pathname.startsWith('/dashboard/hr/bonus-deductions')
+    || pathname.startsWith('/dashboard/hr/bonus-payments');
+  const isHrRollCallsActive = pathname.startsWith('/dashboard/hr/roll-calls');
+
+  const isReportsActive = pathname.startsWith('/dashboard/reports') || pathname.startsWith('/dashboard/coach-manager');
+
+  const isPortalMatrixActive = pathname.startsWith('/dashboard/portal-access');
+  const isCaseNotifsActive = pathname.startsWith('/dashboard/hr/case-notifications');
+  const isFunAdminActive = pathname.startsWith('/dashboard/fun-admin');
+
+  const performanceEntryRoute = canAppraisals ? '/dashboard/hr/appraisals' : '/dashboard/hr/bonus-deductions';
 
   const sidebar = (
     <aside
+      aria-label="Primary sidebar navigation"
       className={`
         border-r border-cl-border flex flex-col bg-cl-elevated/95 backdrop-blur-xl
         transition-transform duration-300 ease-cl-out
         ${isDesktop
           ? `relative z-10 ${sidebarOpen ? 'w-64' : 'w-20'}`
-          : `fixed inset-y-0 left-0 z-50 w-[min(18rem,88vw)] shadow-2xl ${
+          : `fixed inset-y-0 left-0 z-50 w-[min(18.5rem,88vw)] shadow-2xl ${
               sidebarOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
       `}
@@ -229,43 +230,294 @@ export default function Dashboard() {
           onClick={() => setSidebarOpen(!sidebarOpen)}
           className="btn btn-ghost btn-square min-h-11 min-w-11 text-base-content/70"
           aria-label={sidebarOpen ? t('nav.closeMenu') : t('nav.openMenu')}
+          title={sidebarOpen ? t('nav.closeMenu') : t('nav.openMenu')}
         >
           {isDesktop ? <MenuIcon className="w-5 h-5" /> : <CloseIcon className="w-5 h-5" />}
         </button>
       </div>
 
-      <nav className="flex-1 px-3 py-6 space-y-1 overflow-y-auto scrollbar-thin">
-        <button type="button" onClick={() => go('/dashboard/profile')} className={navClass(isProfileActive)}>
-          <UserCircleIcon className="w-5 h-5 flex-shrink-0" />
-          {showLabels && <span>{t('nav.myProfile')}</span>}
-        </button>
-
-        {showHrPortal && (
-          <button type="button" onClick={() => go('/dashboard/hr')} className={navClass(isHrPortalActive)}>
-            <BookOpenIcon className="w-5 h-5 flex-shrink-0" />
-            {showLabels && <span>{t('nav.hr')}</span>}
+      <nav className="flex-1 px-3 py-4 space-y-3 overflow-y-auto scrollbar-thin">
+        {/* MY WORKSPACE */}
+        <div className="space-y-1">
+          {showLabels && (
+            <p className="px-3 pb-1 text-[10px] font-mono uppercase tracking-[0.16em] text-cl-muted/80">
+              My Workspace
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => go('/dashboard/home')}
+            className={navClass(isHomeActive)}
+            title={t('nav.home') || 'Home'}
+            aria-label={t('nav.home') || 'Home'}
+            aria-current={isHomeActive ? 'page' : undefined}
+          >
+            <HomeIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.home') || 'Home'}</span>}
+            {unansweredRollCallCount > 0 && (
+              <span className="h-2 w-2 rounded-full bg-indigo-400 shrink-0" title="Roll call awaiting response" />
+            )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/profile')}
+            className={navClass(isProfileActive)}
+            title={t('nav.myProfile')}
+            aria-label={t('nav.myProfile')}
+            aria-current={isProfileActive ? 'page' : undefined}
+          >
+            <UserCircleIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.myProfile')}</span>}
+          </button>
+
+          {hasManagedStaff && (
+            <button
+              type="button"
+              onClick={() => go('/dashboard/team')}
+              className={navClass(isTeamActive)}
+              title={t('nav.myTeam') || 'My Team'}
+              aria-label={t('nav.myTeam') || 'My Team'}
+              aria-current={isTeamActive ? 'page' : undefined}
+            >
+              <UsersIcon className="w-5 h-5 flex-shrink-0" />
+              {showLabels && <span className="flex-1 text-left truncate">{t('nav.myTeam') || 'My Team'}</span>}
+              {showLabels && (managedStaffSummary?.totalCount || 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 leading-none">
+                  {managedStaffSummary.totalCount}
+                </span>
+              )}
+              {incomingCovers > 0 && (
+                <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" title="Active cover" />
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/my-cases')}
+            className={navClass(isMyCasesActive)}
+            title={t('nav.myCases') || 'My Cases'}
+            aria-label={t('nav.myCases') || 'My Cases'}
+            aria-current={isMyCasesActive ? 'page' : undefined}
+          >
+            <FolderCheckIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.myCases') || 'My Cases'}</span>}
+            {pendingCaseCount > 0 && (
+              showLabels ? (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35 leading-none">
+                  {pendingCaseCount}
+                </span>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
+              )
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/hub/polls')}
+            className={navClass(isHubActive)}
+            title={t('nav.companyHub') || 'Company Hub'}
+            aria-label={t('nav.companyHub') || 'Company Hub'}
+            aria-current={isHubActive ? 'page' : undefined}
+          >
+            <ChatBubblesIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.companyHub') || 'Company Hub'}</span>}
+            {canSeeSuggestionBadge && newSuggestionCount > 0 && (
+              <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" title="New suggestions" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/emergency-phone')}
+            className={navClass(isEmergencyActive)}
+            title={t('tabs.emergencyPhone') || 'Emergency Phone'}
+            aria-label={t('tabs.emergencyPhone') || 'Emergency Phone'}
+            aria-current={isEmergencyActive ? 'page' : undefined}
+          >
+            <PhoneIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('tabs.emergencyPhone') || 'Emergency Phone'}</span>}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/fun/daily')}
+            className={navClass(isFunActive)}
+            title={t('nav.funArcade') || 'Fun & Arcade'}
+            aria-label={t('nav.funArcade') || 'Fun & Arcade'}
+            aria-current={isFunActive ? 'page' : undefined}
+          >
+            <GamepadIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.funArcade') || 'Fun & Arcade'}</span>}
+            {openMultiplayerLobbies > 0 && (
+              showLabels ? (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none">
+                  {openMultiplayerLobbies}
+                </span>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+              )
+            )}
+          </button>
+        </div>
+
+        {/* PEOPLE & HR */}
+        {showHrSection && (
+          <SidebarSection title={t('nav.peopleHr') || 'People & HR'} showLabels={showLabels}>
+            {canDirectory && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/hr/employees')}
+                className={navClass(isHrEmployeesActive)}
+                title="Employees"
+                aria-label="Employees"
+                aria-current={isHrEmployeesActive ? 'page' : undefined}
+              >
+                <UsersIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Employees</span>}
+              </button>
+            )}
+
+            {canCases && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/hr/cases')}
+                className={navClass(isHrCasesActive)}
+                title="Cases & Safety"
+                aria-label="Cases & Safety"
+                aria-current={isHrCasesActive ? 'page' : undefined}
+              >
+                <BriefcaseIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Cases &amp; Safety</span>}
+              </button>
+            )}
+
+            {(canAppraisals || canBonus) && (
+              <button
+                type="button"
+                onClick={() => go(performanceEntryRoute)}
+                className={navClass(isHrPerformanceActive)}
+                title="Performance & Pay"
+                aria-label="Performance & Pay"
+                aria-current={isHrPerformanceActive ? 'page' : undefined}
+              >
+                <AwardIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Performance &amp; Pay</span>}
+              </button>
+            )}
+
+            {canDirectory && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/hr/roll-calls')}
+                className={navClass(isHrRollCallsActive)}
+                title="Roll Calls"
+                aria-label="Roll Calls"
+                aria-current={isHrRollCallsActive ? 'page' : undefined}
+              >
+                <ClipboardCheckIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Roll Calls</span>}
+              </button>
+            )}
+          </SidebarSection>
         )}
 
+        {/* INSIGHTS & OPS */}
         {showReports && (
-          <>
-            <button type="button" onClick={() => go('/dashboard/reports')} className={navClass(isReportsActive)}>
+          <SidebarSection title={t('nav.insights') || 'Insights & Ops'} showLabels={showLabels}>
+            <button
+              type="button"
+              onClick={() => go('/dashboard/reports')}
+              className={navClass(isReportsActive)}
+              title={t('nav.reports')}
+              aria-label={t('nav.reports')}
+              aria-current={isReportsActive ? 'page' : undefined}
+            >
               <ChartIcon className="w-5 h-5 flex-shrink-0" />
-              {showLabels && <span>{t('nav.reports')}</span>}
+              {showLabels && <span className="flex-1 text-left truncate">{t('nav.reports')}</span>}
             </button>
-            <button type="button" onClick={() => go('/dashboard/coach-manager')} className={navClass(isCoachManagerActive)}>
-              <ChartIcon className="w-5 h-5 flex-shrink-0" />
-              {showLabels && <span>Coach Manager Replica</span>}
-            </button>
-          </>
+          </SidebarSection>
         )}
 
-        {portalLinks.map((portal) => (
-          <a key={portal.href} href={portal.href} className="cl-nav-item">
-            <BookOpenIcon className="w-5 h-5 flex-shrink-0" />
-            {showLabels && <span>{portal.label}</span>}
-          </a>
-        ))}
+        {/* ADMIN */}
+        {isAdmin && (
+          <SidebarSection title={t('nav.admin') || 'Admin'} showLabels={showLabels}>
+            <button
+              type="button"
+              onClick={() => go('/dashboard/portal-access')}
+              className={navClass(isPortalMatrixActive)}
+              title={t('tabs.portalMatrix') || 'Portal Matrix'}
+              aria-label={t('tabs.portalMatrix') || 'Portal Matrix'}
+              aria-current={isPortalMatrixActive ? 'page' : undefined}
+            >
+              <SlidersIcon className="w-5 h-5 flex-shrink-0" />
+              {showLabels && <span className="flex-1 text-left truncate">{t('tabs.portalMatrix') || 'Portal Matrix'}</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => go('/dashboard/hr/case-notifications')}
+              className={navClass(isCaseNotifsActive)}
+              title="Case Notifications"
+              aria-label="Case Notifications"
+              aria-current={isCaseNotifsActive ? 'page' : undefined}
+            >
+              <BellIcon className="w-5 h-5 flex-shrink-0" />
+              {showLabels && <span className="flex-1 text-left truncate">Case Notifications</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => go('/dashboard/fun-admin')}
+              className={navClass(isFunAdminActive)}
+              title="Fun Admin"
+              aria-label="Fun Admin"
+              aria-current={isFunAdminActive ? 'page' : undefined}
+            >
+              <GamepadIcon className="w-5 h-5 flex-shrink-0" />
+              {showLabels && <span className="flex-1 text-left truncate">Fun Admin</span>}
+            </button>
+          </SidebarSection>
+        )}
+
+        {/* COLLAPSIBLE OTHER PORTALS */}
+        {externalPortals.length > 0 && (
+          <div className="pt-2 border-t border-cl-border space-y-1">
+            {showLabels ? (
+              <button
+                type="button"
+                onClick={toggleOtherPortals}
+                aria-expanded={otherPortalsOpen}
+                className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-cl-muted hover:text-cl-fg transition-colors"
+              >
+                <span>{t('nav.otherPortals') || 'Other Portals'} ({externalPortals.length})</span>
+                <ChevronDownIcon className={`w-3.5 h-3.5 transition-transform ${otherPortalsOpen ? 'rotate-180' : ''}`} />
+              </button>
+            ) : null}
+
+            {(showLabels ? otherPortalsOpen : true) && externalPortals.map((portal) => (
+              <a
+                key={portal.href}
+                href={portal.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`${portal.label} (opens in new tab)`}
+                aria-label={portal.label}
+                className="cl-nav-item group"
+              >
+                <PortalCategoryIcon iconKey={portal.iconKey} className="w-5 h-5 flex-shrink-0" />
+                {showLabels && (
+                  <>
+                    <span className="flex-1 truncate">{portal.label}</span>
+                    <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted opacity-60 group-hover:opacity-100 shrink-0" />
+                  </>
+                )}
+              </a>
+            ))}
+          </div>
+        )}
       </nav>
 
       <div className="px-3 py-4 border-t border-cl-border space-y-3">
@@ -275,11 +527,13 @@ export default function Dashboard() {
             <p className="text-xs font-semibold text-base-content mt-1 truncate">{user?.fullName || user?.email}</p>
           </div>
         )}
-        <ThemeToggle showLabel={showLabels} />
+        {showLabels && <ThemeToggle showLabel />}
         <button
           type="button"
           onClick={handleSignOut}
-          className="btn btn-ghost btn-sm w-full justify-start text-error hover:bg-error/10"
+          title={t('nav.signOut')}
+          aria-label={t('nav.signOut')}
+          className={`btn btn-ghost btn-sm w-full text-error hover:bg-error/10 ${showLabels ? 'justify-start' : 'justify-center'}`}
         >
           <SignOutIcon className="w-4 h-4 flex-shrink-0" />
           {showLabels && <span>{t('nav.signOut')}</span>}
@@ -295,67 +549,97 @@ export default function Dashboard() {
       <RolePreviewToolbar />
 
       <div className="relative flex flex-1 min-h-0">
-      {!isDesktop && sidebarOpen && (
-        <button
-          type="button"
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[1px]"
-          aria-label={t('nav.closeMenu')}
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+        {!isDesktop && sidebarOpen && (
+          <button
+            type="button"
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[1px]"
+            aria-label={t('nav.closeMenu')}
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
 
-      {sidebar}
+        {sidebar}
 
-      <main className="relative z-10 flex-1 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-thin">
-        <div className="px-4 sm:px-8 py-3 sm:py-4 border-b border-base-300 bg-base-200/60 backdrop-blur-md flex items-center gap-2 sm:gap-3 relative z-20 min-w-0">
-          {!isDesktop && (
+        <main className="relative z-10 flex-1 min-w-0 overflow-y-auto overflow-x-hidden scrollbar-thin pb-20 md:pb-0">
+          <div className="px-4 sm:px-8 py-3 sm:py-4 border-b border-base-300 bg-base-200/60 backdrop-blur-md flex items-center gap-2 sm:gap-3 relative z-20 min-w-0">
+            {!isDesktop && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                className="btn btn-ghost btn-square min-h-11 min-w-11"
+                aria-label={t('nav.openMenu')}
+              >
+                <MenuIcon className="w-5 h-5" />
+              </button>
+            )}
+            <div className="min-w-0 flex-1 flex items-center gap-2 sm:gap-3 overflow-hidden">
+              <p className="text-base-content/70 text-sm min-w-0 truncate">
+                {(() => {
+                  const greeting = t('nav.hello', { name: firstName });
+                  const index = greeting.indexOf(firstName);
+                  if (index === -1) return greeting;
+                  return (
+                    <>
+                      {greeting.slice(0, index)}
+                      <span className="font-semibold text-base-content">{firstName}</span>
+                      {greeting.slice(index + firstName.length)}
+                    </>
+                  );
+                })()}
+              </p>
+              <div className="hidden lg:block shrink-0">
+                <DigitalClock />
+              </div>
+            </div>
+
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="btn btn-ghost btn-square min-h-11 min-w-11"
-              aria-label={t('nav.openMenu')}
+              onClick={() => setQuickSearchOpen(true)}
+              aria-label={t('nav.search') || 'Quick search'}
+              title="Quick search (Ctrl+K)"
+              className="btn btn-ghost btn-sm gap-2 border border-cl-border bg-cl-elevated/70 hover:bg-cl-surface text-cl-muted hover:text-cl-fg px-2.5 sm:px-3 min-h-10 shrink-0"
             >
-              <MenuIcon className="w-5 h-5" />
+              <SearchIcon className="w-4 h-4" />
+              <span className="hidden md:inline text-xs font-normal">{t('nav.search') || 'Search'}</span>
+              <kbd className="hidden lg:inline-block rounded border border-cl-border px-1.5 py-0.5 text-[10px] font-mono text-cl-muted">
+                Ctrl K
+              </kbd>
             </button>
-          )}
-          <div className="min-w-0 flex-1 flex items-center gap-2 sm:gap-3 overflow-hidden">
-            <p className="text-base-content/70 text-sm min-w-0 truncate">
-              {(() => {
-                const greeting = t('nav.hello', { name: firstName });
-                const index = greeting.indexOf(firstName);
-                if (index === -1) return greeting;
-                return (
-                  <>
-                    {greeting.slice(0, index)}
-                    <span className="font-semibold text-base-content">{firstName}</span>
-                    {greeting.slice(index + firstName.length)}
-                  </>
-                );
-              })()}
-            </p>
-            <div className="hidden sm:block shrink-0">
-              <DigitalClock />
+
+            <PortalAppSwitcher />
+
+            <div className="shrink-0">
+              <LanguageSwitcher />
+            </div>
+
+            <div className="md:hidden shrink-0">
+              <ThemeToggle showLabel={false} className="!w-auto min-h-11 px-2" />
             </div>
           </div>
-          <div className="shrink-0">
-            <LanguageSwitcher />
-          </div>
-          <div className="sm:hidden shrink-0">
-            <ThemeToggle showLabel={false} className="!w-auto min-h-11 px-2" />
-          </div>
-        </div>
-        <AppErrorBoundary
-          variant="section"
-          resetKey={location.pathname}
-          onHome={() => navigate('/dashboard/profile')}
-          onRetry={() => navigate(location.pathname, { replace: true })}
-        >
-          <Outlet />
-        </AppErrorBoundary>
-      </main>
-      <KudosWelcomeModal uid={user?.uid} />
-      <CoinAwardToaster />
+
+          <AppErrorBoundary
+            variant="section"
+            resetKey={pathname}
+            onHome={() => navigate('/dashboard/home')}
+            onRetry={() => navigate(pathname, { replace: true })}
+          >
+            <Outlet />
+          </AppErrorBoundary>
+        </main>
+
+        <MobileBottomNav onOpenMenu={() => setSidebarOpen(true)} />
+        <QuickSearchModal />
+        <KudosWelcomeModal uid={user?.uid} />
+        <CoinAwardToaster />
       </div>
     </div>
+  );
+}
+
+export default function Dashboard() {
+  return (
+    <PortalShellProvider>
+      <DashboardShell />
+    </PortalShellProvider>
   );
 }

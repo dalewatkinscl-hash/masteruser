@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import WorkspaceTabs from '../components/WorkspaceTabs';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { readJsonResponse } from '../utils/employeeProfile';
 
 const inputClass = 'w-full bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-3 py-2';
@@ -235,7 +234,8 @@ export default function BumpCardPage() {
       });
       const data = (await readJsonResponse(response)) || {};
       if (!response.ok) throw new Error(data.error || 'Failed to submit bump card.');
-      navigate('/dashboard/profile', { state: { profileTab: 'cases', message: data.message || 'Bump card submitted.' } });
+      window.dispatchEvent(new Event('cl-cases-changed'));
+      navigate('/dashboard/my-cases', { state: { message: data.message || 'Bump card submitted.' } });
     } catch (err) {
       setError(err.message || 'Failed to submit bump card.');
     } finally {
@@ -245,8 +245,13 @@ export default function BumpCardPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <WorkspaceTabs />
-      <div className="px-8 py-6 border-b border-[#1a2540]">
+      <div className="px-4 sm:px-8 py-6 border-b border-[#1a2540]">
+        <Link
+          to="/dashboard/my-cases"
+          className="inline-block text-xs text-slate-400 hover:text-slate-200 mb-2"
+        >
+          ← Back to My Cases
+        </Link>
         <h1 className="text-2xl font-bold text-white">Vehicle bump card</h1>
         <p className="text-sm text-slate-400 mt-1">
           Report what happened. Prefills come from the recorded accident where available.

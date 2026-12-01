@@ -137,7 +137,19 @@ export function notifyCoinAwards(awards) {
   window.dispatchEvent(new CustomEvent(COIN_AWARD_EVENT, { detail: { awards: list } }));
 }
 
-/** Install once — watches /api JSON responses for coinsAwarded. */
+const SKIP_COIN_HOOK_POST_PATHS = [
+  '/api/saveCoachCapitalistSave',
+  '/api/coachCapitalistHeartbeat',
+  '/api/multiplayerMove',
+];
+
+const COIN_HOOK_GET_PATHS = [
+  '/api/verifyUserSession',
+  '/api/verifySession',
+  '/api/getProfileWidgets',
+];
+
+/** Install once — watches mutating /api responses (plus session/widget login awards) for coinsAwarded. */
 export function installCoinAwardFetchHook() {
   if (typeof window === 'undefined' || window.__clCoinFetchHooked) return;
   window.__clCoinFetchHooked = true;
@@ -147,17 +159,28 @@ export function installCoinAwardFetchHook() {
     const response = await originalFetch(...args);
     try {
       const request = args[0];
+      const init = args[1];
       const url = typeof request === 'string'
         ? request
         : (request && typeof request.url === 'string' ? request.url : '');
       if (url.includes('/api/') && response.ok) {
-        const contentType = response.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          response.clone().json().then((payload) => {
-            if (Array.isArray(payload?.coinsAwarded) && payload.coinsAwarded.length) {
-              notifyCoinAwards(payload.coinsAwarded);
-            }
-          }).catch(() => {});
+        const method = String(
+          init?.method || (request && typeof request.method === 'string' ? request.method : 'GET'),
+        ).toUpperCase();
+        const isMutating = (method === 'POST' || method === 'PUT' || method === 'PATCH')
+          && !SKIP_COIN_HOOK_POST_PATHS.some((path) => url.includes(path));
+        const isCoinGet = method === 'GET'
+          && COIN_HOOK_GET_PATHS.some((path) => url.includes(path));
+
+        if (isMutating || isCoinGet) {
+          const contentType = response.headers.get('content-type') || '';
+          if (contentType.includes('application/json')) {
+            response.clone().json().then((payload) => {
+              if (Array.isArray(payload?.coinsAwarded) && payload.coinsAwarded.length) {
+                notifyCoinAwards(payload.coinsAwarded);
+              }
+            }).catch(() => {});
+          }
         }
       }
     } catch {

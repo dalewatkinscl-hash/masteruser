@@ -1,28 +1,32 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import WordlePanel from './WordlePanel';
-import NonogramPanel from './NonogramPanel';
-import SokobanPanel from './SokobanPanel';
-import BogglePanel from './BogglePanel';
-import ConnectionsPanel from './ConnectionsPanel';
-import { EncloseDailyPanel } from './EnclosePanel';
-import { LetterboxDailyPanel } from './LetterboxPanel';
-import { PipesDailyPanel } from './PipesPanel';
-import { ToolboxKickDailyPanel, TOOLBOX_HALLOWEEN_LIVE_FROM, TOOLBOX_CHRISTMAS_LIVE_FROM } from './ToolboxKickPanel';
-import { WantedDailyPanel } from './WantedPanel';
-import { StackWalkDailyPanel } from './StackWalkPanel';
-import { CountryHolesDailyPanel } from './CountryHolesPanel';
-import { CoachParkDailyPanel } from './CoachParkPanel';
 import AchievementsPanel from './AchievementsPanel';
 import FunDayPicker, { getLondonDayKey } from './FunDayPicker';
 import FunLeaderboardRow from './FunLeaderboardRow';
 import { FunSectionErrorBoundary } from './FunErrorBoundary';
+import PageSpinner from './PageSpinner';
 import {
   PERMANENT_FUN_FROM,
   FUN_GAME_ROSTER,
+  TOOLBOX_HALLOWEEN_LIVE_FROM,
+  TOOLBOX_CHRISTMAS_LIVE_FROM,
   getFunRotationForDay,
   setClientRotationSettings,
 } from '../lib/funRotation';
+
+const WordlePanel = lazy(() => import('./WordlePanel'));
+const NonogramPanel = lazy(() => import('./NonogramPanel'));
+const SokobanPanel = lazy(() => import('./SokobanPanel'));
+const BogglePanel = lazy(() => import('./BogglePanel'));
+const ConnectionsPanel = lazy(() => import('./ConnectionsPanel'));
+const EncloseDailyPanel = lazy(() => import('./EnclosePanel').then((m) => ({ default: m.EncloseDailyPanel })));
+const LetterboxDailyPanel = lazy(() => import('./LetterboxPanel').then((m) => ({ default: m.LetterboxDailyPanel })));
+const PipesDailyPanel = lazy(() => import('./PipesPanel').then((m) => ({ default: m.PipesDailyPanel })));
+const ToolboxKickDailyPanel = lazy(() => import('./ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickDailyPanel })));
+const WantedDailyPanel = lazy(() => import('./WantedPanel').then((m) => ({ default: m.WantedDailyPanel })));
+const StackWalkDailyPanel = lazy(() => import('./StackWalkPanel').then((m) => ({ default: m.StackWalkDailyPanel })));
+const CountryHolesDailyPanel = lazy(() => import('./CountryHolesPanel').then((m) => ({ default: m.CountryHolesDailyPanel })));
+const CoachParkDailyPanel = lazy(() => import('./CoachParkPanel').then((m) => ({ default: m.CoachParkDailyPanel })));
 
 async function readJsonResponse(res) {
   const contentType = res.headers.get('content-type') || '';
@@ -814,11 +818,13 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
         >
           {openSections?.[section.id] ? (
             <FunSectionErrorBoundary label={section.title}>
-              {section.id === 'toolboxkick' ? (
-                <div className="pt-2 pb-4">{section.render()}</div>
-              ) : (
-                section.render()
-              )}
+              <Suspense fallback={<PageSpinner label={`Loading ${section.title}…`} />}>
+                {section.id === 'toolboxkick' ? (
+                  <div className="pt-2 pb-4">{section.render()}</div>
+                ) : (
+                  section.render()
+                )}
+              </Suspense>
             </FunSectionErrorBoundary>
           ) : null}
         </FunSection>

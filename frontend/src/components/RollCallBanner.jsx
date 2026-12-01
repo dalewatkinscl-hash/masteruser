@@ -74,6 +74,7 @@ export default function RollCallBanner() {
 
       // Close the change response mode if open
       setChangeResponseOpen((prev) => ({ ...prev, [rcId]: false }));
+      window.dispatchEvent(new Event('cl-rollcall-changed'));
     } catch (err) {
       setErrorMessage(err.message || 'Failed to submit response. Please try again.');
     } finally {
@@ -109,12 +110,12 @@ export default function RollCallBanner() {
         return (
           <div
             key={rc.id}
-            className={`relative overflow-hidden rounded-2xl border transition-all shadow-xl ${
+            className={`relative overflow-hidden rounded-2xl border bg-cl-elevated text-cl-fg transition-all shadow-lg ${
               !hasResponded
-                ? 'border-indigo-500/40 bg-gradient-to-br from-[#0e172a] via-[#101b33] to-[#1e1e38] ring-1 ring-indigo-500/30'
+                ? 'border-indigo-500/50 ring-1 ring-indigo-500/30'
                 : isConfirmed
-                ? 'border-emerald-500/30 bg-[#061814]/90'
-                : 'border-rose-500/30 bg-[#1a0c10]/90'
+                ? 'border-emerald-500/40'
+                : 'border-rose-500/40'
             }`}
           >
             {/* Top accent glow line */}
@@ -132,7 +133,7 @@ export default function RollCallBanner() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   {!hasResponded ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/35">
                       <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75" />
                         <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500" />
@@ -140,17 +141,17 @@ export default function RollCallBanner() {
                       Action Required · Roll Call
                     </span>
                   ) : isConfirmed ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
                       ✓ Confirmed: {confirmText}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/35">
                       ✕ Responded: {rejectText}
                     </span>
                   )}
 
                   {rc.distributedAt && (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-cl-muted">
                       Issued {formatRollCallDateTime(rc.distributedAt)}
                       {rc.distributedByName ? ` by ${rc.distributedByName}` : ''}
                     </span>
@@ -161,7 +162,7 @@ export default function RollCallBanner() {
                   <button
                     type="button"
                     onClick={() => setCollapsed((prev) => ({ ...prev, [rc.id]: !isCollapsed }))}
-                    className="text-xs text-slate-400 hover:text-slate-200 underline"
+                    className="text-xs text-cl-muted hover:text-cl-fg underline"
                   >
                     {isCollapsed ? 'Show details' : 'Collapse'}
                   </button>
@@ -170,11 +171,11 @@ export default function RollCallBanner() {
 
               {/* Title & Message */}
               <div className="mt-3">
-                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                <h2 className="text-lg sm:text-xl font-bold text-cl-fg tracking-tight">
                   {rc.title}
                 </h2>
                 {rc.message && !isCollapsed && (
-                  <div className="mt-2.5 rounded-xl bg-black/30 border border-white/10 p-3.5 text-sm text-slate-200 whitespace-pre-wrap">
+                  <div className="mt-2.5 rounded-xl bg-cl-surface border border-cl-border p-3.5 text-sm text-cl-fg whitespace-pre-wrap">
                     {rc.message}
                   </div>
                 )}
@@ -182,10 +183,10 @@ export default function RollCallBanner() {
 
               {/* Active response area (when not responded or when changing response) */}
               {(!hasResponded || isChanging) && !isCollapsed && (
-                <div className="mt-5 pt-4 border-t border-white/10 space-y-4">
+                <div className="mt-5 pt-4 border-t border-cl-border space-y-4">
                   {showNoteInput[rc.id] ? (
                     <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1">
+                      <label className="block text-xs font-medium text-cl-muted mb-1">
                         Optional Note (e.g. times available, vehicle preferences, etc.)
                       </label>
                       <input
@@ -193,7 +194,7 @@ export default function RollCallBanner() {
                         value={notes[rc.id] !== undefined ? notes[rc.id] : rc.myMember?.responseNote || ''}
                         onChange={(e) => setNotes({ ...notes, [rc.id]: e.target.value })}
                         placeholder="e.g. Can do Saturday morning, or anytime after 12pm"
-                        className="w-full bg-[#050b14] border border-[#1e293b] text-slate-100 text-sm rounded-lg px-3.5 py-2 focus:outline-none focus:border-indigo-500"
+                        className="w-full cl-input text-sm rounded-lg px-3.5 py-2"
                         maxLength={200}
                       />
                     </div>
@@ -212,7 +213,7 @@ export default function RollCallBanner() {
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(rc.id, 'confirmed')}
-                      className="flex-1 min-w-[140px] px-5 py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="cl-keep-white flex-1 min-w-[140px] px-5 py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-lg shadow-emerald-950/25 flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
@@ -224,7 +225,7 @@ export default function RollCallBanner() {
                       type="button"
                       disabled={busy}
                       onClick={() => handleRespond(rc.id, 'rejected')}
-                      className="flex-1 min-w-[140px] px-5 py-3 rounded-xl font-semibold text-sm bg-rose-600/90 hover:bg-rose-500 text-white transition-all shadow-lg shadow-rose-950/30 flex items-center justify-center gap-2 disabled:opacity-50"
+                      className="cl-keep-white flex-1 min-w-[140px] px-5 py-3 rounded-xl font-semibold text-sm bg-rose-600 hover:bg-rose-500 text-white transition-all shadow-lg shadow-rose-950/25 flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -237,7 +238,7 @@ export default function RollCallBanner() {
                         type="button"
                         disabled={busy}
                         onClick={() => setChangeResponseOpen((prev) => ({ ...prev, [rc.id]: false }))}
-                        className="px-4 py-3 rounded-xl text-xs text-slate-300 hover:text-white border border-white/10 hover:bg-white/5"
+                        className="px-4 py-3 rounded-xl text-xs text-cl-muted hover:text-cl-fg border border-cl-border hover:bg-cl-surface-hover"
                       >
                         Cancel
                       </button>
@@ -248,13 +249,13 @@ export default function RollCallBanner() {
 
               {/* Already responded status view */}
               {hasResponded && !isChanging && !isCollapsed && (
-                <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="text-slate-300">
+                <div className="mt-4 pt-3 border-t border-cl-border flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="text-cl-fg">
                     {rc.myMember?.respondedAt && (
                       <span>Responded on {formatRollCallDateTime(rc.myMember.respondedAt)}</span>
                     )}
                     {rc.myMember?.responseNote && (
-                      <span className="block mt-1 text-slate-400 italic">
+                      <span className="block mt-1 text-cl-muted italic">
                         “{rc.myMember.responseNote}”
                       </span>
                     )}

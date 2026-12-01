@@ -105,18 +105,18 @@ export default function CoinAwardToaster() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-[80] flex items-start justify-center px-4 pt-[12vh] sm:pt-[16vh]"
+      className="pointer-events-none fixed top-4 right-4 left-4 sm:left-auto z-[90] flex justify-end"
       aria-live="polite"
     >
       <div
-        className={`coin-award-card relative w-full max-w-sm overflow-hidden rounded-2xl border border-amber-400/30 bg-[#0b1220]/95 px-5 py-5 shadow-[0_20px_60px_rgba(0,0,0,0.55)] backdrop-blur-md ${
+        className={`coin-award-card relative w-full sm:w-80 overflow-hidden rounded-2xl border border-amber-400/40 bg-cl-elevated/95 px-4 py-4 shadow-2xl backdrop-blur-md text-cl-fg ${
           phase === 'enter' ? 'coin-award-enter' : ''
         } ${phase === 'hold' ? 'coin-award-hold' : ''} ${phase === 'exit' ? 'coin-award-exit' : ''}`}
       >
         <div className="coin-award-shine pointer-events-none absolute inset-0" />
-        <div className="relative flex flex-col items-center text-center">
-          <div className={`coin-award-coin relative mb-3 ${phase === 'exit' ? 'coin-award-coin-exit' : ''}`}>
-            <CoinGlyph className="h-16 w-16 drop-shadow-[0_8px_16px_rgba(245,200,66,0.45)]" />
+        <div className="relative flex items-center gap-3.5">
+          <div className={`coin-award-coin relative shrink-0 ${phase === 'exit' ? 'coin-award-coin-exit' : ''}`}>
+            <CoinGlyph className="h-12 w-12 drop-shadow-[0_6px_12px_rgba(245,200,66,0.4)]" />
             {phase !== 'exit' && (
               <>
                 <span className="coin-award-burst" aria-hidden="true" />
@@ -124,23 +124,27 @@ export default function CoinAwardToaster() {
               </>
             )}
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200/80">
-            Coins earned
-          </p>
-          <p className="mt-1 text-4xl font-semibold tabular-nums text-amber-200">
-            +{current.total}
-          </p>
-          <ul className="mt-3 w-full space-y-1.5">
-            {reasons.map((row, index) => (
-              <li
-                key={`${row.label}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.04] px-3 py-1.5 text-left text-xs"
-              >
-                <span className="truncate text-slate-200">{row.label}</span>
-                <span className="flex-shrink-0 tabular-nums text-amber-200/90">+{row.amount}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-300">
+                Coins earned
+              </p>
+              <p className="text-xl font-bold tabular-nums text-amber-300">
+                +{current.total}
+              </p>
+            </div>
+            <ul className="mt-1.5 space-y-1">
+              {reasons.map((row, index) => (
+                <li
+                  key={`${row.label}-${index}`}
+                  className="flex items-center justify-between gap-2 rounded-md bg-cl-surface px-2.5 py-1 text-xs"
+                >
+                  <span className="truncate text-cl-fg">{row.label}</span>
+                  <span className="flex-shrink-0 font-semibold tabular-nums text-amber-300">+{row.amount}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
 

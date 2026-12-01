@@ -6,7 +6,7 @@ import { KudosBadgeGraphic } from './kudosGraphics';
 import { FunRankBadge } from './FunLeaderboardRow';
 import { getLondonDayKey } from './FunDayPicker';
 import { getFunRotationForDay, setClientRotationSettings } from '../lib/funRotation';
-import { formatMoney } from '../lib/coachCapitalist';
+import { formatMoney } from '../utils/moneyFormat';
 import { coinReasonLabel, visibleCoinEarnActions } from '../utils/coinAwards';
 import { useAuth } from '../context/AuthContext';
 import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
@@ -359,19 +359,19 @@ export default function ProfileWidgets({ currentUserUid }) {
   const earnActions = visibleCoinEarnActions({ canIssueKudos: Boolean(user?.canIssueKudos) });
 
   const goEarn = (action) => {
-    if (completedEarnIds.has(action.id)) {
-      // Still allow jumping to the related form, but no need to force-close.
-    }
     if (action.href) {
       window.open(action.href, '_blank', 'noopener,noreferrer');
       return;
     }
-    navigate('/dashboard/profile', {
-      state: {
-        profileTab: action.profileTab || 'profile',
-        ...(action.section ? { profileSection: action.section } : {}),
-      },
-    });
+    const tabMap = {
+      profile: '/dashboard/profile',
+      fun: '/dashboard/fun/daily',
+      polls: '/dashboard/hub/polls',
+      suggestions: '/dashboard/hub/suggestions',
+      kudos: '/dashboard/hub/kudos',
+    };
+    const target = tabMap[action.profileTab] || '/dashboard/profile';
+    navigate(target, action.section ? { state: { profileSection: action.section } } : undefined);
     setEarnOpen(false);
   };
 
@@ -527,7 +527,7 @@ export default function ProfileWidgets({ currentUserUid }) {
               ) : null}
               <button
                 type="button"
-                onClick={() => navigate('/dashboard/profile', { state: { profileTab: 'coachcapitalist' } })}
+                onClick={() => navigate('/dashboard/fun/coach-capitalist')}
                 className="mt-2 text-[11px] text-indigo-300 hover:text-indigo-200"
               >
                 Open Coach Capitalist →
@@ -669,7 +669,7 @@ export default function ProfileWidgets({ currentUserUid }) {
             onVoteText={voteText}
             textDraft={textDrafts[poll.id]}
             onTextDraftChange={(pollId, value) => setTextDrafts((prev) => ({ ...prev, [pollId]: value }))}
-            onOpenBracket={() => navigate('/dashboard/profile', { state: { profileTab: 'polls' } })}
+            onOpenBracket={() => navigate('/dashboard/hub/polls')}
           />
         </WidgetShell>
       ))}

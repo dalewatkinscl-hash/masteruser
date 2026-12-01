@@ -211,8 +211,7 @@
 }
 
 /*
- * Remap hardcoded dark Tailwind colors for any non-dark theme
- * (daisyUI built-ins + Country Lion customs).
+ * Remap hardcoded dark Tailwind colors for Light & Kawaii themes.
  */
 html:not([data-theme='dark']) [class*='bg-[#0b1220]'],
 html:not([data-theme='dark']) [class*='bg-[#060e1a]'],
@@ -233,8 +232,27 @@ html:not([data-theme='dark']) [class*='border-[#1a2540]'] {
   border-color: var(--cl-panel-border) !important;
 }
 
-html:not([data-theme='dark']) [class*='text-white'] {
+/* Remap text-white onto dark foreground ONLY when NOT sitting on a solid coloured button/badge */
+html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-keep-white):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class*='bg-amber-5']):not([class*='bg-amber-6']):not([class*='bg-red-6']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class*='bg-cl-accent']) {
   color: var(--cl-foreground) !important;
+}
+
+/* Keep crisp white text inside solid coloured buttons/badges even under light & kawaii themes */
+html:not([data-theme='dark']) .cl-keep-white,
+html:not([data-theme='dark']) .cl-keep-white [class*='text-white'],
+html:not([data-theme='dark']) .bg-cl-accent [class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-indigo-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-indigo-5'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-emerald-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-rose-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-amber-5'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-amber-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-red-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-blue-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-violet-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-teal-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-sky-6'][class*='text-white'] {
+  color: #ffffff !important;
 }
 
 html:not([data-theme='dark']) [class*='text-slate-100'],
@@ -251,41 +269,46 @@ html:not([data-theme='dark']) [class*='text-slate-500'] {
   color: var(--cl-hardcoded-text-muted) !important;
 }
 
-/* Pastel indigo was authored for navy pages — unreadable on light themes (e.g. Nord). */
-html[data-theme='light'] [class*='text-indigo-50'],
-html[data-theme='light'] [class*='text-indigo-100'],
-html[data-theme='light'] [class*='text-indigo-200'],
-html[data-theme='kawaii'] [class*='text-indigo-50'],
-html[data-theme='kawaii'] [class*='text-indigo-100'],
-html[data-theme='kawaii'] [class*='text-indigo-200'],
-html[data-theme='cupcake'] [class*='text-indigo-50'],
-html[data-theme='cupcake'] [class*='text-indigo-100'],
-html[data-theme='cupcake'] [class*='text-indigo-200'],
-html[data-theme='corporate'] [class*='text-indigo-50'],
-html[data-theme='corporate'] [class*='text-indigo-100'],
-html[data-theme='corporate'] [class*='text-indigo-200'],
-html[data-theme='nord'] [class*='text-indigo-50'],
-html[data-theme='nord'] [class*='text-indigo-100'],
-html[data-theme='nord'] [class*='text-indigo-200'],
-html[data-theme='autumn'] [class*='text-indigo-50'],
-html[data-theme='autumn'] [class*='text-indigo-100'],
-html[data-theme='autumn'] [class*='text-indigo-200'] {
+/* Pastel accents were authored for dark navy cards — keep strong readable contrast on Light & Kawaii. */
+html:not([data-theme='dark']) [class*='text-indigo-50'],
+html:not([data-theme='dark']) [class*='text-indigo-100'],
+html:not([data-theme='dark']) [class*='text-indigo-200'] {
   color: var(--cl-foreground) !important;
 }
 
-html[data-theme='light'] [class*='text-indigo-300'],
-html[data-theme='light'] [class*='text-indigo-400'],
-html[data-theme='kawaii'] [class*='text-indigo-300'],
-html[data-theme='kawaii'] [class*='text-indigo-400'],
-html[data-theme='cupcake'] [class*='text-indigo-300'],
-html[data-theme='cupcake'] [class*='text-indigo-400'],
-html[data-theme='corporate'] [class*='text-indigo-300'],
-html[data-theme='corporate'] [class*='text-indigo-400'],
-html[data-theme='nord'] [class*='text-indigo-300'],
-html[data-theme='nord'] [class*='text-indigo-400'],
-html[data-theme='autumn'] [class*='text-indigo-300'],
-html[data-theme='autumn'] [class*='text-indigo-400'] {
-  color: var(--cl-foreground-muted) !important;
+html:not([data-theme='dark']) [class*='text-indigo-300'],
+html:not([data-theme='dark']) [class*='text-indigo-400'] {
+  color: #4338ca !important;
+}
+
+html:not([data-theme='dark']) [class*='text-amber-50'],
+html:not([data-theme='dark']) [class*='text-amber-100'] {
+  color: #78350f !important;
+}
+
+html:not([data-theme='dark']) [class*='text-amber-200'],
+html:not([data-theme='dark']) [class*='text-amber-300'] {
+  color: #92400e !important;
+}
+
+html:not([data-theme='dark']) [class*='text-emerald-200'],
+html:not([data-theme='dark']) [class*='text-emerald-300'] {
+  color: #047857 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-rose-200'],
+html:not([data-theme='dark']) [class*='text-rose-300'] {
+  color: #be123c !important;
+}
+
+html:not([data-theme='dark']) [class*='text-cyan-200'],
+html:not([data-theme='dark']) [class*='text-cyan-300'] {
+  color: #0e7490 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-pink-200'],
+html:not([data-theme='dark']) [class*='text-pink-300'] {
+  color: #be185d !important;
 }
 
 html:not([data-theme='dark']) [class*='divide-[#1a2540]'] > :not([hidden]) ~ :not([hidden]) {
@@ -296,36 +319,24 @@ html[data-theme='light'] [class*='ring-[#060e1a]'] {
   --tw-ring-color: #f3f5f9;
 }
 
-html[data-theme='kawaii'] [class*='ring-[#060e1a]'],
-html[data-theme='cupcake'] [class*='ring-[#060e1a]'] {
+html[data-theme='kawaii'] [class*='ring-[#060e1a]'] {
   --tw-ring-color: #fff0f8;
 }
 
-html:not([data-theme='dark']):not([data-theme='forest']):not([data-theme='sunset']):not([data-theme='aurora']):not([data-theme='night']):not([data-theme='business']):not([data-theme='aqua']) [class*='bg-black/'] {
+html[data-theme='light'] [class*='bg-black/'] {
   background-color: rgba(15, 23, 42, 0.35) !important;
 }
 
-html[data-theme='kawaii'] [class*='bg-black/'],
-html[data-theme='cupcake'] [class*='bg-black/'] {
+html[data-theme='kawaii'] [class*='bg-black/'] {
   background-color: rgba(236, 72, 153, 0.18) !important;
 }
 
-html[data-theme='dark'],
-html[data-theme='forest'],
-html[data-theme='sunset'],
-html[data-theme='aurora'],
-html[data-theme='night'],
-html[data-theme='business'],
-html[data-theme='aqua'] {
+html[data-theme='dark'] {
   color-scheme: dark;
 }
 
 html[data-theme='light'],
-html[data-theme='kawaii'],
-html[data-theme='cupcake'],
-html[data-theme='corporate'],
-html[data-theme='nord'],
-html[data-theme='autumn'] {
+html[data-theme='kawaii'] {
   color-scheme: light;
 }
 
@@ -360,19 +371,7 @@ html[data-theme='kawaii'] textarea {
 html[data-theme='dark'] .cl-input,
 html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
 html[data-theme='dark'] select,
-html[data-theme='dark'] textarea,
-html[data-theme='forest'] .cl-input,
-html[data-theme='forest'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
-html[data-theme='forest'] select,
-html[data-theme='forest'] textarea,
-html[data-theme='sunset'] .cl-input,
-html[data-theme='sunset'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
-html[data-theme='sunset'] select,
-html[data-theme='sunset'] textarea,
-html[data-theme='aurora'] .cl-input,
-html[data-theme='aurora'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
-html[data-theme='aurora'] select,
-html[data-theme='aurora'] textarea {
+html[data-theme='dark'] textarea {
   color-scheme: dark;
 }
 
@@ -402,10 +401,14 @@ html[data-theme='kawaii'] .cl-nav-item-active {
 }
 
 html[data-theme='kawaii'] .cl-input,
-html[data-theme='kawaii'] input,
-html[data-theme='kawaii'] select,
-html[data-theme='kawaii'] textarea {
+html[data-theme='kawaii'] input:not([type='checkbox']):not([type='radio']),
+html[data-theme='kawaii'] select {
   border-radius: 999px;
+  border-color: #f9a8d4 !important;
+}
+
+html[data-theme='kawaii'] textarea {
+  border-radius: 1rem !important;
   border-color: #f9a8d4 !important;
 }
 

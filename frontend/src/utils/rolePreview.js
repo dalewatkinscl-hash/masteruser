@@ -14,8 +14,8 @@ export const ROLE_PREVIEW_PRESETS = [
   {
     id: 'driver',
     label: 'Driver / employee',
-    hint: 'No People Cases or HR hub — Submit bump card on Profile home',
-    homePath: '/dashboard/profile',
+    hint: 'No People Cases or HR hub — Submit bump card on Home',
+    homePath: '/dashboard/home',
     portalsAccess: {
       routes_app: 'driver',
       cpc_app: 'driver',

@@ -8,7 +8,6 @@ import {
 } from '../config/portals';
 import { KNOWN_FEATURES, buildFeatureAccess, sanitizeFeatureAccessClient } from '../config/features';
 import { getComplianceProfileId } from '../utils/portalAccess';
-import WorkspaceTabs from '../components/WorkspaceTabs';
 
 function Spinner({ className }) {
   return (
@@ -357,7 +356,6 @@ export default function PortalAccessMatrix() {
 
   return (
     <div className="flex flex-col h-full">
-      <WorkspaceTabs />
       <div className="px-4 sm:px-8 py-6 border-b border-[#1a2540]">
         <h1 className="text-2xl font-bold text-white">Portal Access</h1>
         <p className="text-sm text-slate-400 mt-1">

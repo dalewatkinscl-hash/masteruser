@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { PORTAL_THEME_OPTIONS, useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,6 +25,7 @@ async function persistThemePreference(theme) {
 }
 
 export default function ThemeToggle({ showLabel = true, className = '' }) {
+  const selectId = useId();
   const { theme, assignedTheme, isAssignedThemeLocked, setTheme, themes } = useTheme();
   const { user, setUser } = useAuth();
   const { t } = useLanguage();
@@ -75,12 +76,12 @@ export default function ThemeToggle({ showLabel = true, className = '' }) {
   return (
     <div className={`w-full space-y-2 ${className}`}>
       {showLabel ? (
-        <label className="block text-sm font-medium text-base-content/70" htmlFor="portal-theme-select">
+        <label className="block text-sm font-medium text-base-content/70" htmlFor={selectId}>
           {t('nav.theme')}
         </label>
       ) : null}
       <select
-        id="portal-theme-select"
+        id={selectId}
         aria-label={t('nav.theme')}
         className={selectClass}
         value={selectValue}

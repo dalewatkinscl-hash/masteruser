@@ -5,7 +5,7 @@ import BusinessCommsEmailSelector from './BusinessCommsEmailSelector';
 import BirthdayCelebration from './BirthdayCelebration';
 import { badgeMeta } from './KudosPanel';
 import { KudosBadgeGraphic } from './kudosGraphics';
-import { PORTAL_THEME_OPTIONS } from '../context/ThemeContext';
+import { PORTAL_THEME_OPTIONS, normalizePortalTheme } from '../context/ThemeContext';
 import {
   createEmptyEmployeeProfile,
   EMPLOYEE_DEPARTMENTS,
@@ -27,12 +27,10 @@ import {
 import { SHOW_HR_RECORDS } from '../utils/featureFlags';
 import { useLanguage } from '../context/LanguageContext';
 
-const THEME_KEYS = new Set(PORTAL_THEME_OPTIONS.map((t) => t.key));
 const THEME_LABELS = Object.fromEntries(PORTAL_THEME_OPTIONS.map((t) => [t.key, t.label]));
 
 function normalizeThemeKey(value) {
-  const theme = String(value || '').trim().toLowerCase();
-  return THEME_KEYS.has(theme) ? theme : '';
+  return normalizePortalTheme(value);
 }
 
 function PhoneIcon({ className }) {

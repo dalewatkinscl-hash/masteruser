@@ -3,32 +3,31 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 const STORAGE_KEY = 'cl_employee_portal_theme';
 const ThemeContext = createContext(null);
 
-/** Themes available in the selector (daisyUI + Country Lion custom). */
+/** Themes available in the selector (Country Lion Dark, Light, and Kawaii). */
 export const PORTAL_THEME_OPTIONS = [
   { key: 'dark', label: 'Dark', group: 'Core' },
   { key: 'light', label: 'Light', group: 'Core' },
-  { key: 'corporate', label: 'Corporate', group: 'Core' },
-  { key: 'business', label: 'Business', group: 'Core' },
-  { key: 'nord', label: 'Nord', group: 'Core' },
-  { key: 'night', label: 'Night', group: 'Core' },
-  { key: 'cupcake', label: 'Cupcake', group: 'Playful' },
   { key: 'kawaii', label: 'Kawaii ✨', group: 'Playful' },
-  { key: 'forest', label: 'Forest', group: 'Nature' },
-  { key: 'autumn', label: 'Autumn', group: 'Nature' },
-  { key: 'sunset', label: 'Sunset', group: 'Nature' },
-  { key: 'aqua', label: 'Aqua', group: 'Nature' },
-  { key: 'aurora', label: 'Aurora', group: 'Nature' },
 ];
 
 const THEMES = new Set(PORTAL_THEME_OPTIONS.map((t) => t.key));
 
-/** Older stored prefs → current daisyUI / portal theme keys. */
+/** Map retired daisyUI / custom themes cleanly into the 3-theme system. */
 const THEME_ALIASES = {
-  // historical aliases if any appear later
+  corporate: 'light',
+  nord: 'light',
+  autumn: 'light',
+  cupcake: 'light',
+  business: 'dark',
+  night: 'dark',
+  forest: 'dark',
+  sunset: 'dark',
+  aqua: 'dark',
+  aurora: 'dark',
 };
 
-const LIGHT_THEMES = new Set(['light', 'corporate', 'cupcake', 'kawaii', 'aqua']);
-const KAWAII_THEMES = new Set(['kawaii', 'cupcake']);
+const LIGHT_THEMES = new Set(['light', 'kawaii']);
+const KAWAII_THEMES = new Set(['kawaii']);
 
 export function normalizePortalTheme(value) {
   const raw = String(value || '').trim().toLowerCase();

@@ -66,7 +66,7 @@ export default function RolePreviewToolbar() {
           className="btn btn-ghost btn-xs shrink-0"
           onClick={() => {
             setRolePreview('');
-            navigate('/dashboard/profile');
+            navigate('/dashboard/home');
           }}
         >
           Exit preview

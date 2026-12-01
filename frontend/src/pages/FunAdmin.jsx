@@ -1,30 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import WorkspaceTabs from '../components/WorkspaceTabs';
-import ConnectionsPanel from '../components/ConnectionsPanel';
-import BogglePanel from '../components/BogglePanel';
-import SokobanPanel from '../components/SokobanPanel';
-import WordlePanel from '../components/WordlePanel';
-import NonogramPanel from '../components/NonogramPanel';
-import GeoGuessrPanel from '../components/GeoGuessrPanel';
-import { EncloseSandbox } from '../components/EnclosePanel';
-import { LetterboxSandbox } from '../components/LetterboxPanel';
-import { PipesSandbox } from '../components/PipesPanel';
-import { StackWalkSandbox } from '../components/StackWalkPanel';
-import { CoachDepotSandbox } from '../components/CoachDepotPanel';
-import { CoachCapitalistSandbox } from '../components/CoachCapitalistPanel';
-import CoachDepotAssetMapper from '../components/CoachDepotAssetMapper';
-import { CasefileSandbox } from '../components/CasefilePanel';
-import { ToolboxKickSandbox, ToolboxKickHalloweenSandbox, ToolboxKickChristmasSandbox } from '../components/ToolboxKickPanel';
-import { SmashGrabSandbox } from '../components/SmashGrabPanel';
-import { WantedSandbox } from '../components/WantedPanel';
-import { CountryHolesSandbox } from '../components/CountryHolesPanel';
-import { CoachParkSandbox } from '../components/CoachParkPanel';
-import { PigmentPourSandbox } from '../components/PigmentPourPanel';
-import { DragRaceSandbox } from '../components/DragRacePanel';
+import PageSpinner from '../components/PageSpinner';
 import EmployeeSelect from '../components/EmployeeSelect';
-import SokobanBuilder from '../components/SokobanBuilder';
-import NonogramManagerPanel from './NonogramManager';
 import { useAuth } from '../context/AuthContext';
 import {
   ENCLOSE_LIVE_FROM,
@@ -40,6 +17,30 @@ import {
 } from '../lib/funRotation';
 import { getLondonDayKey } from '../lib/nonogram';
 import { GEOGUESSR_SEED_PUZZLES, getMapillaryAccessToken, setMapillaryAccessToken, clearMapillaryAccessToken } from '../lib/geoguessr';
+
+const ConnectionsPanel = lazy(() => import('../components/ConnectionsPanel'));
+const BogglePanel = lazy(() => import('../components/BogglePanel'));
+const SokobanPanel = lazy(() => import('../components/SokobanPanel'));
+const WordlePanel = lazy(() => import('../components/WordlePanel'));
+const NonogramPanel = lazy(() => import('../components/NonogramPanel'));
+const GeoGuessrPanel = lazy(() => import('../components/GeoGuessrPanel'));
+const EncloseSandbox = lazy(() => import('../components/EnclosePanel').then((m) => ({ default: m.EncloseSandbox })));
+const LetterboxSandbox = lazy(() => import('../components/LetterboxPanel').then((m) => ({ default: m.LetterboxSandbox })));
+const PipesSandbox = lazy(() => import('../components/PipesPanel').then((m) => ({ default: m.PipesSandbox })));
+const StackWalkSandbox = lazy(() => import('../components/StackWalkPanel').then((m) => ({ default: m.StackWalkSandbox })));
+const CoachDepotSandbox = lazy(() => import('../components/CoachDepotPanel').then((m) => ({ default: m.CoachDepotSandbox })));
+const CoachCapitalistSandbox = lazy(() => import('../components/CoachCapitalistPanel').then((m) => ({ default: m.CoachCapitalistSandbox })));
+const CasefileSandbox = lazy(() => import('../components/CasefilePanel').then((m) => ({ default: m.CasefileSandbox })));
+const ToolboxKickSandbox = lazy(() => import('../components/ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickSandbox })));
+const ToolboxKickHalloweenSandbox = lazy(() => import('../components/ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickHalloweenSandbox })));
+const ToolboxKickChristmasSandbox = lazy(() => import('../components/ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickChristmasSandbox })));
+const WantedSandbox = lazy(() => import('../components/WantedPanel').then((m) => ({ default: m.WantedSandbox })));
+const CountryHolesSandbox = lazy(() => import('../components/CountryHolesPanel').then((m) => ({ default: m.CountryHolesSandbox })));
+const CoachParkSandbox = lazy(() => import('../components/CoachParkPanel').then((m) => ({ default: m.CoachParkSandbox })));
+const PigmentPourSandbox = lazy(() => import('../components/PigmentPourPanel').then((m) => ({ default: m.PigmentPourSandbox })));
+const DragRaceSandbox = lazy(() => import('../components/DragRacePanel').then((m) => ({ default: m.DragRaceSandbox })));
+const SokobanBuilder = lazy(() => import('../components/SokobanBuilder'));
+const NonogramManagerPanel = lazy(() => import('./NonogramManager'));
 
 async function readJsonResponse(res) {
   const contentType = res.headers.get('content-type') || '';
@@ -368,37 +369,43 @@ function ContentLibrary({ items, onRefresh, onDelete }) {
   );
 }
 
-const TABS = [
+const LIVE_CONTROL_TABS = [
   { id: 'overview', label: 'Rotation' },
   { id: 'coin-wallets', label: 'Coin wallets' },
   { id: 'test', label: 'Test / preview' },
-  { id: 'wanted', label: 'Dev · Wanted' },
   { id: 'wordle-suspects', label: 'Wordle suspects' },
   { id: 'toolbox-punishments', label: 'Toolbox punishments' },
-  { id: 'enclose', label: 'Dev · Enclose (cow)' },
-  { id: 'letterbox', label: 'Dev · Letter Box' },
-  { id: 'pipes', label: 'Dev · Pipes' },
-  { id: 'stackwalk', label: "Dev · O Dell's Amazon Run" },
-  { id: 'coachdepot', label: 'Dev · Coach Depot' },
-  { id: 'coachdepot-assets', label: 'Dev · Depot asset map' },
-  { id: 'coachcapitalist', label: 'Dev · Coach Capitalist' },
-  { id: 'casefile', label: 'Dev · Casefile' },
-  { id: 'toolboxkick', label: 'Dev · Little Dicks Toolbox' },
-  { id: 'toolboxkick-halloween', label: 'Dev · Toolbox (Halloween)' },
-  { id: 'toolboxkick-christmas', label: 'Dev · Toolbox (Christmas)' },
-  { id: 'smashgrab', label: 'Dev · Daz Smash & Grab' },
-  { id: 'countryholes', label: 'Dev · Country Holes' },
-  { id: 'coachpark', label: 'Dev · Coach Park' },
-  { id: 'pigmentpour', label: 'Dev · Pigment Pour' },
-  { id: 'dragrace', label: 'Dev · 2D Drag Racing' },
-  { id: 'geoguessr', label: 'GeoGuessr' },
+  { id: 'library', label: 'Library' },
+];
+
+const BUILDER_TABS = [
   { id: 'nonograms', label: 'Build Nonogram' },
   { id: 'sokoban', label: 'Build Sokoban' },
   { id: 'connections', label: 'Build Connections' },
   { id: 'trivia', label: 'Build trivia' },
-  { id: 'library', label: 'Library' },
 ];
 
+const DEV_SANDBOX_TABS = [
+  { id: 'wanted', label: 'Wanted' },
+  { id: 'enclose', label: 'Enclose (cow)' },
+  { id: 'letterbox', label: 'Letter Box' },
+  { id: 'pipes', label: 'Pipes' },
+  { id: 'stackwalk', label: "O Dell's Amazon Run" },
+  { id: 'coachdepot', label: 'Coach Depot' },
+  { id: 'coachcapitalist', label: 'Coach Capitalist' },
+  { id: 'casefile', label: 'Casefile' },
+  { id: 'toolboxkick', label: 'Little Dicks Toolbox' },
+  { id: 'toolboxkick-halloween', label: 'Toolbox (Halloween)' },
+  { id: 'toolboxkick-christmas', label: 'Toolbox (Christmas)' },
+  { id: 'countryholes', label: 'Country Holes' },
+  { id: 'coachpark', label: 'Coach Park' },
+  { id: 'pigmentpour', label: 'Pigment Pour' },
+  { id: 'dragrace', label: '2D Drag Racing' },
+  { id: 'geoguessr', label: 'GeoGuessr' },
+];
+
+const TABS = [...LIVE_CONTROL_TABS, ...BUILDER_TABS, ...DEV_SANDBOX_TABS];
+const DEV_SANDBOX_IDS = new Set(DEV_SANDBOX_TABS.map((t) => t.id));
 const VALID_TAB_IDS = new Set(TABS.map((t) => t.id));
 
 function RotationSettingsPanel() {
@@ -1463,13 +1470,22 @@ export default function FunAdmin() {
   const todayKey = getLondonDayKey();
   const initialTab = VALID_TAB_IDS.has(searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
   const [tab, setTab] = useState(initialTab);
+  const [showDevSandboxes, setShowDevSandboxes] = useState(() => DEV_SANDBOX_IDS.has(initialTab));
   const [sandboxGame, setSandboxGame] = useState('connections');
   const [sandboxDay, setSandboxDay] = useState(todayKey);
   const [items, setItems] = useState([]);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    const paramTab = searchParams.get('tab');
+    const resolved = VALID_TAB_IDS.has(paramTab) ? paramTab : 'overview';
+    setTab(resolved);
+    if (DEV_SANDBOX_IDS.has(resolved)) setShowDevSandboxes(true);
+  }, [searchParams]);
+
   const selectTab = (id) => {
     setTab(id);
+    if (DEV_SANDBOX_IDS.has(id)) setShowDevSandboxes(true);
     if (id === 'overview') {
       setSearchParams({}, { replace: true });
     } else {
@@ -1506,16 +1522,15 @@ export default function FunAdmin() {
   };
 
   return (
-    <div className="min-h-screen bg-cl-bg text-cl-fg">
-      <WorkspaceTabs />
-      <div className={`${tab === 'geoguessr' || tab === 'nonograms' || tab === 'casefile' || tab === 'wanted' || tab === 'pigmentpour' || tab === 'dragrace' ? 'max-w-6xl' : tab === 'coachdepot' || tab === 'coachdepot-assets' || tab === 'coachcapitalist' || tab === 'toolboxkick' || tab === 'toolboxkick-halloween' || tab === 'toolboxkick-christmas' || tab === 'smashgrab' || tab === 'countryholes' || tab === 'coachpark' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-8 py-6 space-y-5`}>
+    <div className="min-h-screen bg-cl-base text-cl-fg">
+      <div className={`${tab === 'geoguessr' || tab === 'nonograms' || tab === 'casefile' || tab === 'wanted' || tab === 'pigmentpour' || tab === 'dragrace' ? 'max-w-6xl' : tab === 'coachdepot' || tab === 'coachcapitalist' || tab === 'toolboxkick' || tab === 'toolboxkick-halloween' || tab === 'toolboxkick-christmas' || tab === 'countryholes' || tab === 'coachpark' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-8 py-6 space-y-5`}>
         <div>
           <button
             type="button"
-            onClick={() => navigate('/dashboard/profile', { state: { profileTab: 'fun' } })}
+            onClick={() => navigate('/dashboard/fun')}
             className="text-sm text-slate-400 hover:text-slate-200"
           >
-            ← Back to Fun
+            ← Back to Fun &amp; Arcade
           </button>
           <h1 className="text-2xl font-semibold text-indigo-200 mt-3">Fun admin</h1>
           <p className="text-sm text-slate-400 mt-1">
@@ -1523,136 +1538,189 @@ export default function FunAdmin() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1 border-b border-[#1a2540] pb-2">
-          {TABS.map((t) => (
+        <div className="space-y-3 border-b border-[#1a2540] pb-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mr-1">
+              Live Controls
+            </span>
+            {LIVE_CONTROL_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => selectTab(t.id)}
+                className={`px-3 py-1.5 rounded-md text-sm ${
+                  tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mr-1">
+              Builders
+            </span>
+            {BUILDER_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => selectTab(t.id)}
+                className={`px-3 py-1.5 rounded-md text-sm ${
+                  tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
             <button
-              key={t.id}
               type="button"
-              onClick={() => selectTab(t.id)}
-              className={`px-3 py-1.5 rounded-md text-sm ${
-                tab === t.id ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+              onClick={() => setShowDevSandboxes((v) => !v)}
+              className={`ml-auto px-2.5 py-1 rounded-md border text-xs transition-colors ${
+                showDevSandboxes || DEV_SANDBOX_IDS.has(tab)
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                  : 'border-[#1a2540] text-slate-400 hover:text-slate-200'
               }`}
             >
-              {t.label}
+              {showDevSandboxes ? 'Hide Dev Sandboxes' : `Dev Sandboxes (${DEV_SANDBOX_TABS.length})`}
             </button>
-          ))}
+          </div>
+
+          {showDevSandboxes && (
+            <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-[#1a2540]/60">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300/80 mr-1">
+                Dev
+              </span>
+              {DEV_SANDBOX_TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTab(t.id)}
+                  className={`px-2.5 py-1 rounded-md text-xs ${
+                    tab === t.id ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {error ? <p className="text-sm text-rose-300">{error}</p> : null}
 
         {tab === 'overview' && <RotationSettingsPanel />}
         {tab === 'coin-wallets' && <CoinWalletsPanel />}
-        {tab === 'wanted' && <WantedSandbox />}
+        {tab === 'wordle-suspects' && <WordleSuspectsPanel />}
+        {tab === 'toolbox-punishments' && <ToolboxPunishmentsPanel />}
+        {tab === 'connections' && <ConnectionsBuilder onSaved={loadLibrary} />}
+        {tab === 'trivia' && <TriviaBuilder onSaved={loadLibrary} />}
+        {tab === 'library' && (
+          <ContentLibrary items={items} onRefresh={loadLibrary} onDelete={deleteItem} />
+        )}
 
-        {tab === 'test' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-3 items-end">
-              <label className="text-xs text-slate-400 space-y-1">
-                Game
-                <select
-                  value={sandboxGame}
-                  onChange={(e) => setSandboxGame(e.target.value)}
-                  className="block bg-[#060e1a] border border-[#1a2540] rounded-md px-3 py-2 text-sm text-slate-100"
-                >
-                  {FUN_GAME_ROSTER.map((g) => (
-                    <option key={g.key} value={g.key}>{g.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs text-slate-400 space-y-1">
-                Day
-                <input
-                  type="date"
-                  value={sandboxDay}
-                  onChange={(e) => setSandboxDay(e.target.value)}
-                  className="block bg-[#060e1a] border border-[#1a2540] rounded-md px-3 py-2 text-sm text-slate-100"
-                />
-              </label>
-            </div>
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
-              {sandboxGame === 'trivia' && <TriviaSandbox dayKey={sandboxDay} />}
-              {sandboxGame === 'wordle' && (
-                <WordlePanel
-                  currentUserUid={user?.uid}
-                  isAdmin
-                  sandbox
-                  forcedDayKey={sandboxDay}
-                />
-              )}
-              {sandboxGame === 'nonogram' && (
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-400">
-                    Full pixel-art builder:{' '}
-                    <button
-                      type="button"
-                      onClick={() => selectTab('nonograms')}
-                      className="text-indigo-300 hover:underline"
-                    >
-                      Open Build Nonogram
-                    </button>
-                  </p>
-                  <NonogramPanel
+        <Suspense fallback={<PageSpinner label="Loading tool…" />}>
+          {tab === 'wanted' && <WantedSandbox />}
+          {tab === 'test' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-3 items-end">
+                <label className="text-xs text-slate-400 space-y-1">
+                  Game
+                  <select
+                    value={sandboxGame}
+                    onChange={(e) => setSandboxGame(e.target.value)}
+                    className="block bg-[#060e1a] border border-[#1a2540] rounded-md px-3 py-2 text-sm text-slate-100"
+                  >
+                    {FUN_GAME_ROSTER.map((g) => (
+                      <option key={g.key} value={g.key}>{g.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs text-slate-400 space-y-1">
+                  Day
+                  <input
+                    type="date"
+                    value={sandboxDay}
+                    onChange={(e) => setSandboxDay(e.target.value)}
+                    className="block bg-[#060e1a] border border-[#1a2540] rounded-md px-3 py-2 text-sm text-slate-100"
+                  />
+                </label>
+              </div>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                {sandboxGame === 'trivia' && <TriviaSandbox dayKey={sandboxDay} />}
+                {sandboxGame === 'wordle' && (
+                  <WordlePanel
                     currentUserUid={user?.uid}
                     isAdmin
                     sandbox
                     forcedDayKey={sandboxDay}
                   />
-                </div>
-              )}
-              {sandboxGame === 'sokoban' && (
-                <SokobanPanel
-                  currentUserUid={user?.uid}
-                  isAdmin
-                  sandbox
-                  forcedDayKey={sandboxDay}
-                />
-              )}
-              {sandboxGame === 'boggle' && (
-                <BogglePanel
-                  currentUserUid={user?.uid}
-                  isAdmin
-                  sandbox
-                  forcedDayKey={sandboxDay}
-                />
-              )}
-              {sandboxGame === 'connections' && (
-                <ConnectionsPanel
-                  currentUserUid={user?.uid}
-                  isAdmin
-                  sandbox
-                  forcedDayKey={sandboxDay}
-                />
-              )}
+                )}
+                {sandboxGame === 'nonogram' && (
+                  <div className="space-y-2">
+                    <p className="text-xs text-slate-400">
+                      Full pixel-art builder:{' '}
+                      <button
+                        type="button"
+                        onClick={() => selectTab('nonograms')}
+                        className="text-indigo-300 hover:underline"
+                      >
+                        Open Build Nonogram
+                      </button>
+                    </p>
+                    <NonogramPanel
+                      currentUserUid={user?.uid}
+                      isAdmin
+                      sandbox
+                      forcedDayKey={sandboxDay}
+                    />
+                  </div>
+                )}
+                {sandboxGame === 'sokoban' && (
+                  <SokobanPanel
+                    currentUserUid={user?.uid}
+                    isAdmin
+                    sandbox
+                    forcedDayKey={sandboxDay}
+                  />
+                )}
+                {sandboxGame === 'boggle' && (
+                  <BogglePanel
+                    currentUserUid={user?.uid}
+                    isAdmin
+                    sandbox
+                    forcedDayKey={sandboxDay}
+                  />
+                )}
+                {sandboxGame === 'connections' && (
+                  <ConnectionsPanel
+                    currentUserUid={user?.uid}
+                    isAdmin
+                    sandbox
+                    forcedDayKey={sandboxDay}
+                  />
+                )}
+              </div>
             </div>
-          </div>
-        )}
-
-        {tab === 'wordle-suspects' && <WordleSuspectsPanel />}
-        {tab === 'toolbox-punishments' && <ToolboxPunishmentsPanel />}
-        {tab === 'nonograms' && <NonogramManagerPanel />}
-        {tab === 'connections' && <ConnectionsBuilder onSaved={loadLibrary} />}
-        {tab === 'trivia' && <TriviaBuilder onSaved={loadLibrary} />}
-        {tab === 'sokoban' && <SokobanBuilder onSaved={loadLibrary} />}
-        {tab === 'enclose' && <EncloseSandbox />}
-        {tab === 'letterbox' && <LetterboxSandbox />}
-        {tab === 'pipes' && <PipesSandbox />}
-        {tab === 'stackwalk' && <StackWalkSandbox />}
-        {tab === 'coachdepot' && <CoachDepotSandbox />}
-        {tab === 'coachdepot-assets' && <CoachDepotAssetMapper />}
-        {tab === 'coachcapitalist' && <CoachCapitalistSandbox />}
-        {tab === 'casefile' && <CasefileSandbox />}
-        {tab === 'toolboxkick' && <ToolboxKickSandbox />}
-        {tab === 'toolboxkick-halloween' && <ToolboxKickHalloweenSandbox />}
-        {tab === 'toolboxkick-christmas' && <ToolboxKickChristmasSandbox />}
-        {tab === 'smashgrab' && <SmashGrabSandbox />}
-        {tab === 'countryholes' && <CountryHolesSandbox />}
-        {tab === 'coachpark' && <CoachParkSandbox />}
-        {tab === 'pigmentpour' && <PigmentPourSandbox />}
-        {tab === 'dragrace' && <DragRaceSandbox />}
-        {tab === 'geoguessr' && <GeoGuessrSandbox />}
-        {tab === 'library' && (
-          <ContentLibrary items={items} onRefresh={loadLibrary} onDelete={deleteItem} />
-        )}
+          )}
+          {tab === 'nonograms' && <NonogramManagerPanel />}
+          {tab === 'sokoban' && <SokobanBuilder onSaved={loadLibrary} />}
+          {tab === 'enclose' && <EncloseSandbox />}
+          {tab === 'letterbox' && <LetterboxSandbox />}
+          {tab === 'pipes' && <PipesSandbox />}
+          {tab === 'stackwalk' && <StackWalkSandbox />}
+          {tab === 'coachdepot' && <CoachDepotSandbox />}
+          {tab === 'coachcapitalist' && <CoachCapitalistSandbox />}
+          {tab === 'casefile' && <CasefileSandbox />}
+          {tab === 'toolboxkick' && <ToolboxKickSandbox />}
+          {tab === 'toolboxkick-halloween' && <ToolboxKickHalloweenSandbox />}
+          {tab === 'toolboxkick-christmas' && <ToolboxKickChristmasSandbox />}
+          {tab === 'countryholes' && <CountryHolesSandbox />}
+          {tab === 'coachpark' && <CoachParkSandbox />}
+          {tab === 'pigmentpour' && <PigmentPourSandbox />}
+          {tab === 'dragrace' && <DragRaceSandbox />}
+          {tab === 'geoguessr' && <GeoGuessrSandbox />}
+        </Suspense>
       </div>
     </div>
   );

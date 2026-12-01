@@ -1,4 +1,4 @@
-import { Component, Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -17,7 +17,12 @@ import {
   ZAxis,
 } from 'recharts';
 import { FILTER_PERIODS, formatGbp, formatInt, formatPct, formatUkDate } from '../lib/financeFormat';
-import CoachManagerReplica from './CoachManagerReplica';
+import { AccessDenied } from './AccessDenied';
+import PageSpinner from './PageSpinner';
+
+const CoachManagerReplica = lazy(() => import('./CoachManagerReplica'));
+
+export { AccessDenied };
 
 const TABS = [
   { id: 'coach-manager', label: 'Coach Manager Replica' },
@@ -239,7 +244,9 @@ export default function CountryLionReports() {
 
       {tab === 'coach-manager' ? (
         <ReportsErrorBoundary resetKey={tab}>
-          <CoachManagerReplica />
+          <Suspense fallback={<PageSpinner label="Loading Coach Manager…" />}>
+            <CoachManagerReplica />
+          </Suspense>
         </ReportsErrorBoundary>
       ) : (
         <>
@@ -305,24 +312,6 @@ class ReportsErrorBoundary extends Component {
     }
     return this.props.children;
   }
-}
-
-export function AccessDenied({ message }) {
-  return (
-    <div
-      className="rounded-xl border border-base-300 bg-base-200/60 px-6 py-10 max-w-xl"
-      data-testid="reports-access-denied"
-    >
-      <p className="text-2xl sm:text-3xl font-semibold tracking-tight text-base-content">
-        Country Lion Reports
-      </p>
-      <h1 className="mt-3 text-lg font-medium text-error">Access denied</h1>
-      <p className="mt-2 text-sm text-base-content/65 leading-relaxed">
-        {message
-          || 'You do not have permission to open finance reports. Ask a portal admin to turn on Finance reports for your account (Portal access → Feature access).'}
-      </p>
-    </div>
-  );
 }
 
 function TabPanel({ data, tab }) {

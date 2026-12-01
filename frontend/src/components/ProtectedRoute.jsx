@@ -5,7 +5,7 @@ import { canAccessAppraisals } from '../utils/appraisals';
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
 import { canAccessBonusAdmin, canAccessFinanceReports } from '../utils/featureAccess';
 import PageSpinner from './PageSpinner';
-import { AccessDenied } from './CountryLionReports';
+import { AccessDenied } from './AccessDenied';
 
 export default function ProtectedRoute({
   children,
@@ -31,19 +31,19 @@ export default function ProtectedRoute({
   }
   if (!user) return <Navigate to="/login" replace />;
   if (requireAdmin && user?.portalsAccess?.master_admin !== 'admin') {
-    return <Navigate to="/dashboard/profile" replace />;
+    return <Navigate to="/dashboard/home" replace />;
   }
   if (requireEmployeeDirectory && !canViewAllEmployeeProfiles(user)) {
-    return <Navigate to="/dashboard/profile" replace />;
+    return <Navigate to="/dashboard/home" replace />;
   }
   if (requireAppraisals && !canAccessAppraisals(user)) {
-    return <Navigate to="/dashboard/profile" replace />;
+    return <Navigate to="/dashboard/home" replace />;
   }
   if (requireCasesManager && !canManagePeopleCases(user)) {
-    return <Navigate to="/dashboard/profile" replace />;
+    return <Navigate to="/dashboard/home" replace />;
   }
   if (requireBonusAccess && !canAccessBonusAdmin(user)) {
-    return <Navigate to="/dashboard/profile" replace />;
+    return <Navigate to="/dashboard/home" replace />;
   }
   if (requireFinanceReports && !canAccessFinanceReports(user)) {
     return (

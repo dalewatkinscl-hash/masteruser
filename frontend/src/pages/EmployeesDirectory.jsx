@@ -19,8 +19,6 @@ import {
   sortEmployees,
 } from '../utils/employeeDirectory';
 import { canManagePortalAccess } from '../utils/portalAccess';
-import { canManagePeopleCases } from '../utils/peopleCasesAccess';
-import { canAccessBonusAdmin } from '../utils/featureAccess';
 import { useAuth } from '../context/AuthContext';
 
 function PlusIcon({ className }) {
@@ -390,8 +388,6 @@ export default function EmployeesDirectory() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isAdmin = canManagePortalAccess(user);
-  const canViewDisciplinaryMeasures = canManagePeopleCases(user);
-  const canViewBonusDeductions = canAccessBonusAdmin(user);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -627,70 +623,15 @@ export default function EmployeesDirectory() {
             placeholder="Search employees…"
             className="w-full sm:w-64 min-h-11 bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-4 py-2.5 focus:outline-none focus:border-indigo-500/60"
           />
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard/hr/employees/milestones')}
-            className="min-h-11 px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-          >
-            Birthdays and anniversaries
-          </button>
-          {canViewDisciplinaryMeasures && (
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard/hr/active-disciplinary-measures')}
-              className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-            >
-              Active disciplinary measures
-            </button>
-          )}
-          {canViewBonusDeductions && (
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard/hr/bonus-deductions')}
-              className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-            >
-              Bonus deductions
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard/hr/roll-calls')}
-            className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-          >
-            Roll calls
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/dashboard/hr/appraisals')}
-            className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-          >
-            Appraisals
-          </button>
           {isAdmin && (
-            <>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard/hr/employees/duplicates')}
-                className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-              >
-                Find duplicates
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard/portal-access')}
-                className="px-4 py-2.5 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-              >
-                Portal matrix
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard/hr/employees/new')}
-                className="btn btn-primary gap-2"
-              >
-                <PlusIcon className="w-5 h-5" />
-                New employee
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard/hr/employees/new')}
+              className="btn btn-primary gap-2"
+            >
+              <PlusIcon className="w-5 h-5" />
+              New employee
+            </button>
           )}
         </div>
       </div>

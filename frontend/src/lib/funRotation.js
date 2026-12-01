@@ -22,6 +22,8 @@ export const PIPES_LIVE_FROM = '2026-08-26';
 export const PIPES_GAME = { key: 'pipes', label: 'Daily Pipes' };
 
 export const TOOLBOX_KICK_LIVE_FROM = '2026-08-26';
+export const TOOLBOX_HALLOWEEN_LIVE_FROM = '2026-10-20';
+export const TOOLBOX_CHRISTMAS_LIVE_FROM = '2026-11-11';
 export const TOOLBOX_KICK_GAME = { key: 'toolboxkick', label: 'Little Dicks Toolbox' };
 
 /** Live on Fun from this London day key. */

@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { canAccessHrPortal } from '../utils/peopleCasesAccess';
 
 export default function NotFound() {
   const { user } = useAuth();
+  const showHr = canAccessHrPortal(user);
   useDocumentTitle('Page not found');
 
   return (
@@ -17,12 +19,14 @@ export default function NotFound() {
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
           {user ? (
             <>
-              <Link to="/dashboard/profile" className="btn btn-primary btn-sm">
-                Back to my profile
+              <Link to="/dashboard/home" className="btn btn-primary btn-sm">
+                Back to Home
               </Link>
-              <Link to="/dashboard/hr" className="btn btn-ghost btn-sm">
-                HR portal
-              </Link>
+              {showHr && (
+                <Link to="/dashboard/hr" className="btn btn-ghost btn-sm">
+                  HR portal
+                </Link>
+              )}
             </>
           ) : (
             <Link to="/login" className="btn btn-primary btn-sm">

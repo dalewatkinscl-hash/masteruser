@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import WorkspaceTabs from '../components/WorkspaceTabs';
 
 const DEFAULT_PHONE = '07734560791';
 const DEFAULT_TEL = 'tel:+447734560791';
@@ -180,6 +179,7 @@ export default function EmergencyPhone() {
         `Added ${payload.shift?.fullName || 'person'} from ${payload.shift?.startLabel} to ${payload.shift?.endLabel}.`,
       );
       await load();
+      window.dispatchEvent(new Event('cl-emergency-phone-changed'));
     } catch (err) {
       setError(err.message || 'Failed to create shift.');
     } finally {
@@ -203,6 +203,7 @@ export default function EmergencyPhone() {
       if (!response.ok) throw new Error(payload.error || 'Failed to delete shift.');
       setMessage('Shift removed.');
       await load();
+      window.dispatchEvent(new Event('cl-emergency-phone-changed'));
     } catch (err) {
       setError(err.message || 'Failed to delete shift.');
     } finally {
@@ -212,7 +213,6 @@ export default function EmergencyPhone() {
 
   return (
     <div className="min-h-full">
-      <WorkspaceTabs />
       <div className="px-4 sm:px-8 py-6 max-w-5xl mx-auto space-y-6">
         <div>
           <h1 className="text-2xl font-semibold text-white tracking-tight">Emergency phone</h1>

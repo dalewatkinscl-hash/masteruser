@@ -11,24 +11,19 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Login from './pages/Login';
 import Logout from './pages/Logout';
 import Dashboard from './pages/Dashboard';
-import Profile from './pages/Profile';
 import NotFound from './pages/NotFound';
 import HrPortalLayout from './components/HrPortalLayout';
 import { HrPortalLanding } from './components/HrPortalNav';
-// HR landing + case open are eager so Open case never depends on a stale lazy chunk
-// (orphaned assets after deploy return index.html and crash the section boundary).
-import EmployeesDirectory from './pages/EmployeesDirectory';
-import DisciplinaryDashboard from './pages/DisciplinaryDashboard';
-import VehicleAccidentsDashboard from './pages/VehicleAccidentsDashboard';
-import DisciplinaryCase from './pages/DisciplinaryCase';
 
 /** Reload once when a deploy orphans a lazy chunk (HTML served instead of JS). */
 function lazyPage(importer) {
   return lazy(async () => {
+    const key = 'cl_lazy_chunk_reload';
     try {
-      return await importer();
+      const mod = await importer();
+      sessionStorage.removeItem(key);
+      return mod;
     } catch (error) {
-      const key = 'cl_lazy_chunk_reload';
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
         window.location.reload();
@@ -40,7 +35,14 @@ function lazyPage(importer) {
   });
 }
 
+const MyHub = lazyPage(() => import('./pages/MyHub'));
+const Profile = lazyPage(() => import('./pages/Profile'));
+const MyTeamPage = lazyPage(() => import('./pages/MyTeamPage'));
+const MyCasesPage = lazyPage(() => import('./pages/MyCasesPage'));
+const CompanyHub = lazyPage(() => import('./pages/CompanyHub'));
+const FunHub = lazyPage(() => import('./pages/FunHub'));
 const PortalAccessMatrix = lazyPage(() => import('./pages/PortalAccessMatrix'));
+const EmployeesDirectory = lazyPage(() => import('./pages/EmployeesDirectory'));
 const EmployeeDetail = lazyPage(() => import('./pages/EmployeeDetail'));
 const DuplicateEmployees = lazyPage(() => import('./pages/DuplicateEmployees'));
 const BirthdaysAnniversaries = lazyPage(() => import('./pages/BirthdaysAnniversaries'));
@@ -48,6 +50,9 @@ const ActiveDisciplinaryMeasures = lazyPage(() => import('./pages/ActiveDiscipli
 const BonusDeductions = lazyPage(() => import('./pages/BonusDeductions'));
 const BonusPaymentSchedule = lazyPage(() => import('./pages/BonusPaymentSchedule'));
 const CaseNotificationSettings = lazyPage(() => import('./pages/CaseNotificationSettings'));
+const DisciplinaryDashboard = lazyPage(() => import('./pages/DisciplinaryDashboard'));
+const VehicleAccidentsDashboard = lazyPage(() => import('./pages/VehicleAccidentsDashboard'));
+const DisciplinaryCase = lazyPage(() => import('./pages/DisciplinaryCase'));
 const BumpCardPage = lazyPage(() => import('./pages/BumpCardPage'));
 const BumpPromptPage = lazyPage(() => import('./pages/BumpPromptPage'));
 const EmergencyPhone = lazyPage(() => import('./pages/EmergencyPhone'));
@@ -84,7 +89,11 @@ function RollCallListRedirect() {
 /** Force remount when switching new ↔ case id (React reuses the same element type otherwise). */
 function DisciplinaryCaseRoute() {
   const { caseId } = useParams();
-  return <DisciplinaryCase key={caseId || 'new'} />;
+  return (
+    <LazyPage>
+      <DisciplinaryCase key={caseId || 'new'} />
+    </LazyPage>
+  );
 }
 
 export default function App() {
@@ -99,7 +108,7 @@ export default function App() {
               <Routes>
                 <Route path="/login" element={<Login />} />
                 <Route path="/logout" element={<Logout />} />
-                <Route path="/" element={<Navigate to="/dashboard/profile" replace />} />
+                <Route path="/" element={<Navigate to="/dashboard/home" replace />} />
                 <Route
                   path="/dashboard"
                   element={(
@@ -108,9 +117,14 @@ export default function App() {
                     </ProtectedRoute>
                   )}
                 >
-                  <Route index element={<Navigate to="profile" replace />} />
-                  <Route path="profile" element={<Profile />} />
-                  <Route path="managed-staff" element={<Navigate to="/dashboard/profile" state={{ profileTab: 'managed-staff' }} replace />} />
+                  <Route index element={<Navigate to="home" replace />} />
+                  <Route path="home" element={<LazyPage><MyHub /></LazyPage>} />
+                  <Route path="profile" element={<LazyPage><Profile /></LazyPage>} />
+                  <Route path="team" element={<LazyPage><MyTeamPage /></LazyPage>} />
+                  <Route path="my-cases" element={<LazyPage><MyCasesPage /></LazyPage>} />
+                  <Route path="hub/*" element={<LazyPage><CompanyHub /></LazyPage>} />
+                  <Route path="fun/*" element={<LazyPage><FunHub /></LazyPage>} />
+                  <Route path="managed-staff" element={<Navigate to="/dashboard/team" replace />} />
                   <Route
                     path="reports"
                     element={(
@@ -140,7 +154,7 @@ export default function App() {
                       path="employees"
                       element={(
                         <ProtectedRoute requireEmployeeDirectory>
-                          <EmployeesDirectory />
+                          <LazyPage><EmployeesDirectory /></LazyPage>
                         </ProtectedRoute>
                       )}
                     />
@@ -236,7 +250,7 @@ export default function App() {
                       path="cases"
                       element={(
                         <ProtectedRoute requireCasesManager>
-                          <DisciplinaryDashboard />
+                          <LazyPage><DisciplinaryDashboard /></LazyPage>
                         </ProtectedRoute>
                       )}
                     />
@@ -244,7 +258,7 @@ export default function App() {
                       path="vehicle-accidents"
                       element={(
                         <ProtectedRoute requireCasesManager>
-                          <VehicleAccidentsDashboard />
+                          <LazyPage><VehicleAccidentsDashboard /></LazyPage>
                         </ProtectedRoute>
                       )}
                     />

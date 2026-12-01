@@ -38,7 +38,7 @@ export default class AppErrorBoundary extends Component {
       this.props.onHome();
       return;
     }
-    window.location.assign('/dashboard/profile');
+    window.location.assign('/dashboard/home');
   };
 
   render() {
@@ -47,6 +47,7 @@ export default class AppErrorBoundary extends Component {
     }
 
     const section = this.props.variant === 'section';
+    const isDev = import.meta.env.DEV;
 
     return (
       <div
@@ -62,13 +63,13 @@ export default class AppErrorBoundary extends Component {
           </h1>
           <p className="text-sm text-base-content/70">
             {section
-              ? 'This section failed to load. You can try again without leaving the portal, or go back to your profile.'
-              : 'The page failed to load. You can try again, or go back to your profile. If this keeps happening, contact IT.'}
+              ? 'This section failed to load. You can try again without leaving the portal, or go back to Home.'
+              : 'The page failed to load. You can try again, or go back to Home. If this keeps happening, contact IT.'}
           </p>
           {this.state.error && (
             <div className="p-3 rounded-lg bg-base-300/80 border border-error/30 text-xs font-mono text-error break-all select-all">
               <p className="font-bold">{String(this.state.error.name)}: {String(this.state.error.message)}</p>
-              {this.state.error.stack && (
+              {isDev && this.state.error.stack && (
                 <pre className="mt-1 text-[11px] opacity-80 max-h-40 overflow-auto whitespace-pre-wrap font-mono">
                   {String(this.state.error.stack)}
                 </pre>
@@ -80,7 +81,7 @@ export default class AppErrorBoundary extends Component {
               Try again
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={this.handleHome}>
-              Go to profile
+              Go to Home
             </button>
           </div>
         </div>
