@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const STORAGE_KEY = 'cl_employee_portal_theme';
+const LEGACY_STORAGE_KEY = 'cl_employee_portal_theme';
+const STORAGE_KEY = 'cl_employee_portal_theme_v2';
+const DEFAULT_THEME = 'light';
 const ThemeContext = createContext(null);
 
-/** Themes available in the selector (Country Lion Dark, Light, and Kawaii). */
+/** Themes available in the selector (Country Lion Light, Dark, and Kawaii). */
 export const PORTAL_THEME_OPTIONS = [
-  { key: 'dark', label: 'Dark', group: 'Core' },
   { key: 'light', label: 'Light', group: 'Core' },
+  { key: 'dark', label: 'Dark', group: 'Core' },
   { key: 'kawaii', label: 'Kawaii ✨', group: 'Playful' },
 ];
 
@@ -35,20 +37,30 @@ export function normalizePortalTheme(value) {
   return THEMES.has(theme) ? theme : '';
 }
 
-function getInitialTheme() {
-  if (typeof window === 'undefined') return 'dark';
+function writeStoredTheme(theme) {
+  if (typeof window === 'undefined') return;
   try {
+    window.localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    // ignore
+  }
+}
+
+function getInitialTheme() {
+  if (typeof window === 'undefined') return DEFAULT_THEME;
+  try {
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     const stored = normalizePortalTheme(window.localStorage.getItem(STORAGE_KEY));
     if (stored) return stored;
   } catch {
     // ignore
   }
-  return 'dark';
+  return DEFAULT_THEME;
 }
 
 function applyTheme(theme) {
   if (typeof document === 'undefined') return;
-  const next = normalizePortalTheme(theme) || 'dark';
+  const next = normalizePortalTheme(theme) || DEFAULT_THEME;
   document.documentElement.setAttribute('data-theme', next);
   document.documentElement.style.colorScheme = LIGHT_THEMES.has(next) ? 'light' : 'dark';
 }
@@ -60,16 +72,12 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     applyTheme(theme);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // ignore
-    }
   }, [theme]);
 
   const setTheme = useCallback((next) => {
-    const normalized = normalizePortalTheme(next) || 'dark';
+    const normalized = normalizePortalTheme(next) || DEFAULT_THEME;
     setThemeState(normalized);
+    writeStoredTheme(normalized);
   }, []);
 
   const setAssignedTheme = useCallback((nextTheme, enforce = false) => {
@@ -81,16 +89,20 @@ export function ThemeProvider({ children }) {
 
     if (normalized) {
       setThemeState(normalized);
+      writeStoredTheme(normalized);
     } else if (locked) {
-      setThemeState('dark');
+      setThemeState(DEFAULT_THEME);
+      writeStoredTheme(DEFAULT_THEME);
     }
   }, []);
 
   const toggleTheme = useCallback(() => {
     setThemeState((prev) => {
-      if (themeEnforced && assignedTheme) return assignedTheme;
-      if (LIGHT_THEMES.has(prev)) return 'dark';
-      return 'light';
+      const next = (themeEnforced && assignedTheme)
+        ? assignedTheme
+        : (LIGHT_THEMES.has(prev) ? 'dark' : 'light');
+      writeStoredTheme(next);
+      return next;
     });
   }, [assignedTheme, themeEnforced]);
 

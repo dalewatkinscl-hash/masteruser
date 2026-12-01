@@ -2835,8 +2835,8 @@ exports.getFleetVehicles = onRequest(
 // Map portal keys to their app metadata.
 const PORTAL_APP_MAP = {
   mentoring_app: {
-    label: 'Mentor Portal',
-    shortCode: 'MT',
+    label: 'Onboarding Portal',
+    shortCode: 'OB',
     href: 'https://mentor.countrylion.co.uk',
   },
   assessment_app: {

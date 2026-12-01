@@ -32,7 +32,7 @@ export default function ThemeToggle({ showLabel = true, className = '' }) {
   const saveSeq = useRef(0);
   const label = LABELS[theme] || 'Theme';
   const options = themes || PORTAL_THEME_OPTIONS;
-  const selectValue = options.some((option) => option.key === theme) ? theme : 'dark';
+  const selectValue = options.some((option) => option.key === theme) ? theme : 'light';
 
   const onThemeChange = (next) => {
     setTheme(next);

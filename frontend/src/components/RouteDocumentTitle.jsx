@@ -8,6 +8,7 @@ const TITLE_MAP = [
   { test: (p) => p === '/dashboard/profile', title: 'My profile' },
   { test: (p) => p === '/dashboard/team', title: 'My team' },
   { test: (p) => p === '/dashboard/my-cases', title: 'My cases' },
+  { test: (p) => p === '/dashboard/my-roll-calls', title: 'My roll calls' },
   { test: (p) => p.startsWith('/dashboard/hub/suggestions'), title: 'Suggestions · Company Hub' },
   { test: (p) => p.startsWith('/dashboard/hub/kudos'), title: 'Kudos · Company Hub' },
   { test: (p) => p.startsWith('/dashboard/hub'), title: 'Company Hub' },

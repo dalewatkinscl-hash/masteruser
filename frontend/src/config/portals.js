@@ -11,7 +11,7 @@ export const KNOWN_PORTALS = [
   },
   {
     key: 'mentoring_app',
-    label: 'Mentor',
+    label: 'Onboarding',
     labelKey: 'portal.mentor',
     href: 'https://mentor.countrylion.co.uk',
     iconKey: 'mentor',

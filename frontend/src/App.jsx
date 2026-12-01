@@ -39,6 +39,7 @@ const MyHub = lazyPage(() => import('./pages/MyHub'));
 const Profile = lazyPage(() => import('./pages/Profile'));
 const MyTeamPage = lazyPage(() => import('./pages/MyTeamPage'));
 const MyCasesPage = lazyPage(() => import('./pages/MyCasesPage'));
+const MyRollCallsPage = lazyPage(() => import('./pages/MyRollCallsPage'));
 const CompanyHub = lazyPage(() => import('./pages/CompanyHub'));
 const FunHub = lazyPage(() => import('./pages/FunHub'));
 const PortalAccessMatrix = lazyPage(() => import('./pages/PortalAccessMatrix'));
@@ -122,6 +123,7 @@ export default function App() {
                   <Route path="profile" element={<LazyPage><Profile /></LazyPage>} />
                   <Route path="team" element={<LazyPage><MyTeamPage /></LazyPage>} />
                   <Route path="my-cases" element={<LazyPage><MyCasesPage /></LazyPage>} />
+                  <Route path="my-roll-calls" element={<LazyPage><MyRollCallsPage /></LazyPage>} />
                   <Route path="hub/*" element={<LazyPage><CompanyHub /></LazyPage>} />
                   <Route path="fun/*" element={<LazyPage><FunHub /></LazyPage>} />
                   <Route path="managed-staff" element={<Navigate to="/dashboard/team" replace />} />

@@ -52,13 +52,13 @@ export default function PortalAccessFields({
       setMentorProfilesAttempted(true);
       const response = await fetch('/api/getMentorProfiles', { credentials: 'include' });
       const data = (await readJsonResponse(response)) || {};
-      if (!response.ok) throw new Error(data?.error || 'Failed to load mentor profiles.');
+      if (!response.ok) throw new Error(data?.error || 'Failed to load onboarding profiles.');
       const profiles = Array.isArray(data.profiles) ? data.profiles : [];
       setMentorProfiles(
         sortProfilesAtoZ(profiles, (p) => p.name || p.username || p.email || p.id || ''),
       );
     } catch (err) {
-      setMentorProfilesError(err.message || 'Could not load mentor profiles.');
+      setMentorProfilesError(err.message || 'Could not load onboarding profiles.');
       setMentorProfiles([]);
     } finally {
       setMentorProfilesLoading(false);
@@ -202,7 +202,7 @@ export default function PortalAccessFields({
         <>
           <div className="pt-4 border-t border-[#1a2540]">
             <label className="block text-xs font-semibold uppercase tracking-widest text-slate-400 mb-1.5">
-              Mentor profile mapping
+              Onboarding profile mapping
             </label>
             <div className="flex gap-2 mb-2">
               <button
@@ -235,7 +235,7 @@ export default function PortalAccessFields({
               value={formData.mentorProfileId}
               onChange={onChange}
               className={selectClassName}
-              placeholder="Mentor users document ID"
+              placeholder="Onboarding users document ID"
             />
           </div>
 

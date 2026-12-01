@@ -111,6 +111,7 @@ function DashboardShell() {
     managedStaffSummary,
     hasManagedStaff,
     unansweredRollCallCount,
+    respondedRollCallCount,
     setQuickSearchOpen,
   } = usePortalShell();
 
@@ -180,6 +181,7 @@ function DashboardShell() {
   const isProfileActive = pathname.startsWith('/dashboard/profile');
   const isTeamActive = pathname.startsWith('/dashboard/team');
   const isMyCasesActive = pathname.startsWith('/dashboard/my-cases') || pathname.startsWith('/dashboard/bump-card');
+  const isMyRollCallsActive = pathname.startsWith('/dashboard/my-roll-calls');
   const isHubActive = pathname.startsWith('/dashboard/hub');
   const isEmergencyActive = pathname.startsWith('/dashboard/emergency-phone');
   const isFunActive = pathname.startsWith('/dashboard/fun') && !pathname.startsWith('/dashboard/fun-admin');
@@ -312,6 +314,31 @@ function DashboardShell() {
                 <span className="h-2 w-2 rounded-full bg-rose-500 shrink-0" />
               )
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => go('/dashboard/my-roll-calls')}
+            className={navClass(isMyRollCallsActive)}
+            title={t('nav.myRollCalls') || 'My Roll Calls'}
+            aria-label={t('nav.myRollCalls') || 'My Roll Calls'}
+            aria-current={isMyRollCallsActive ? 'page' : undefined}
+          >
+            <ClipboardCheckIcon className="w-5 h-5 flex-shrink-0" />
+            {showLabels && <span className="flex-1 text-left truncate">{t('nav.myRollCalls') || 'My Roll Calls'}</span>}
+            {unansweredRollCallCount > 0 ? (
+              showLabels ? (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/35 leading-none">
+                  {unansweredRollCallCount}
+                </span>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-indigo-400 shrink-0" />
+              )
+            ) : (respondedRollCallCount > 0 && showLabels) ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 leading-none">
+                {respondedRollCallCount}
+              </span>
+            ) : null}
           </button>
 
           <button

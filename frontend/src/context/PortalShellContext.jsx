@@ -155,6 +155,7 @@ export function PortalShellProvider({ children }) {
       void refreshSuggestionBadge();
       void refreshMultiplayerBadge();
       void refreshManagedStaff();
+      void refreshRollCalls();
     }, POLL_INTERVAL_MS);
 
     const onVisibilityChange = () => {
@@ -216,6 +217,14 @@ export function PortalShellProvider({ children }) {
     [rollCalls],
   );
 
+  const respondedRollCallCount = useMemo(
+    () => rollCalls.filter((rc) => {
+      const status = rc?.myMember?.status || 'sent';
+      return status === 'confirmed' || status === 'rejected';
+    }).length,
+    [rollCalls],
+  );
+
   const hasManagedStaff = Boolean(managedStaffSummary?.hasStaff);
 
   const value = useMemo(
@@ -230,6 +239,7 @@ export function PortalShellProvider({ children }) {
       rollCalls,
       rollCallsLoading,
       unansweredRollCallCount,
+      respondedRollCallCount,
       refreshRollCalls,
       emergencyPhone,
       refreshEmergencyPhone,
@@ -247,6 +257,7 @@ export function PortalShellProvider({ children }) {
       rollCalls,
       rollCallsLoading,
       unansweredRollCallCount,
+      respondedRollCallCount,
       refreshRollCalls,
       emergencyPhone,
       refreshEmergencyPhone,

@@ -240,7 +240,7 @@ function ContenderThumb({ item, label, size = 'md', className = '' }) {
       <img
         src={imageUrl}
         alt={name}
-        className={`${dims} object-cover flex-shrink-0 border border-white/10 bg-[#060e1a] ${className}`}
+        className={`${dims} object-cover flex-shrink-0 border border-cl-border bg-cl-surface ${className}`}
         loading="lazy"
       />
     );
@@ -255,7 +255,7 @@ function ContenderThumb({ item, label, size = 'md', className = '' }) {
 
   return (
     <div
-      className={`${dims} flex-shrink-0 flex items-center justify-center font-bold bg-gradient-to-br from-indigo-900/60 to-slate-900 border border-indigo-500/30 text-indigo-200 ${className}`}
+      className={`${dims} flex-shrink-0 flex items-center justify-center font-bold bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 ${className}`}
       title={name}
     >
       {initials}
@@ -275,16 +275,16 @@ function BracketMatchCard({ match, todayKey, isCurrent }) {
     <div
       className={`rounded-xl border transition-all ${
         isTiebreaker
-          ? 'border-amber-400/80 bg-amber-950/25 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
+          ? 'border-amber-400/80 bg-amber-500/10 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
           : isCurrent || isOpen
-            ? 'border-indigo-500/80 bg-indigo-950/25 shadow-[0_0_18px_rgba(99,102,241,0.18)]'
+            ? 'border-indigo-500/80 bg-indigo-500/10 shadow-[0_0_18px_rgba(99,102,241,0.18)]'
             : isCompleted
-              ? 'border-[#1f2e4d] bg-[#08101f]'
-              : 'border-[#152038] bg-[#060c17]/80 opacity-85'
+              ? 'border-cl-border bg-cl-elevated'
+              : 'border-cl-border bg-cl-surface opacity-85'
       }`}
     >
-      <div className="px-3 py-1.5 border-b border-white/[0.06] flex items-center justify-between gap-2 text-[10px]">
-        <span className="font-mono font-semibold text-slate-400">
+      <div className="px-3 py-1.5 border-b border-cl-border flex items-center justify-between gap-2 text-[10px]">
+        <span className="font-mono font-semibold text-cl-muted">
           M{match.matchNumber} · {match.shortRound || match.roundName}
         </span>
         {isTiebreaker ? (
@@ -292,19 +292,19 @@ function BracketMatchCard({ match, todayKey, isCurrent }) {
             ⚡ SUDDEN DEATH
           </span>
         ) : isOpen ? (
-          <span className="px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 font-semibold">
+          <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">
             {isWeekendBreak ? formatDayBadge(match.scheduledDayKey, todayKey, true) : 'LIVE · 17:00'}
           </span>
         ) : isCompleted ? (
-          <span className="text-emerald-400/90 font-medium">
+          <span className="text-emerald-300 font-medium">
             {match.tiebreaker ? '⚡ Sudden Death' : 'Confirmed 17:00'}
           </span>
         ) : (
-          <span className="text-slate-500">{formatDayBadge(match.scheduledDayKey, todayKey, true)}</span>
+          <span className="text-cl-muted">{formatDayBadge(match.scheduledDayKey, todayKey, true)}</span>
         )}
       </div>
 
-      <div className="divide-y divide-white/[0.05]">
+      <div className="divide-y divide-cl-border">
         {[
           { key: 'a', slot: match.slotA, fallback: match.labelA, votes: match.votesA, isWinner: winnerA },
           { key: 'b', slot: match.slotB, fallback: match.labelB, votes: match.votesB, isWinner: winnerB },
@@ -313,18 +313,18 @@ function BracketMatchCard({ match, todayKey, isCurrent }) {
             key={row.key}
             className={`px-2.5 py-2 flex items-center justify-between gap-2 ${
               row.isWinner
-                ? 'bg-emerald-500/10 text-emerald-100'
+                ? 'bg-emerald-500/10 text-cl-fg'
                 : isCompleted && !row.isWinner
-                  ? 'opacity-55 text-slate-400'
-                  : 'text-slate-200'
+                  ? 'opacity-55 text-cl-muted'
+                  : 'text-cl-fg'
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
               <ContenderThumb item={row.slot} label={row.fallback} size="sm" />
               <div className="min-w-0">
-                <p className={`text-xs truncate ${row.isWinner ? 'font-semibold text-emerald-200' : 'font-medium'}`}>
+                <p className={`text-xs truncate ${row.isWinner ? 'font-semibold text-emerald-300' : 'font-medium'}`}>
                   {row.slot?.seed ? (
-                    <span className="text-[10px] font-mono text-slate-500 mr-1">#{row.slot.seed}</span>
+                    <span className="text-[10px] font-mono text-cl-muted mr-1">#{row.slot.seed}</span>
                   ) : null}
                   {row.slot?.name || row.fallback || 'TBD'}
                 </p>
@@ -335,7 +335,7 @@ function BracketMatchCard({ match, todayKey, isCurrent }) {
                 className={`text-xs font-mono tabular-nums px-1.5 py-0.5 rounded ${
                   row.isWinner
                     ? 'bg-emerald-500/20 text-emerald-300 font-bold'
-                    : 'text-slate-400'
+                    : 'text-cl-muted'
                 }`}
               >
                 {row.votes ?? 0}
@@ -742,33 +742,33 @@ export default function PollsPanel({ compact = false }) {
     <div className={`space-y-6 ${compact ? 'max-w-none' : 'max-w-6xl'}`}>
       {/* Top World Cup Header */}
       {worldCup ? (
-        <div className="bg-gradient-to-br from-[#0f172a] via-[#0b1220] to-[#131c33] border border-indigo-500/30 rounded-2xl p-5 shadow-lg space-y-4">
+        <div className="cl-card border border-indigo-500/30 rounded-2xl p-5 shadow-lg space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
-              <div className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold uppercase tracking-wider">
+              <div className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-semibold uppercase tracking-wider">
                 <span>🏆 Knockout World Cup</span>
                 <span>·</span>
                 <span>{completedCount}/31 Matches Decided</span>
                 <span>·</span>
                 <span>⏰ Mon–Fri · Results Confirmed at 17:00</span>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-cl-fg tracking-tight">
                 {worldCup.title}
               </h2>
               {worldCup.description ? (
-                <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">{worldCup.description}</p>
+                <p className="text-xs sm:text-sm text-cl-muted max-w-3xl">{worldCup.description}</p>
               ) : null}
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-[#060e1a]/90 p-1.5 rounded-xl border border-[#1a2540]">
+            <div className="flex flex-wrap items-center gap-1.5 bg-cl-surface p-1.5 rounded-xl border border-cl-border">
               <button
                 type="button"
                 onClick={() => setActiveView('matchup')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeView === 'matchup'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'
+                    ? 'cl-keep-white bg-indigo-600 text-white'
+                    : 'text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover'
                 }`}
               >
                 {isTiebreaker ? '⚡ Tie-Breaker Poll' : isWeekendBreak ? '⏸️ Monday’s Poll' : '🔥 Today’s Poll'}
@@ -778,8 +778,8 @@ export default function PollsPanel({ compact = false }) {
                 onClick={() => setActiveView('bracket')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeView === 'bracket'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'
+                    ? 'cl-keep-white bg-indigo-600 text-white'
+                    : 'text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover'
                 }`}
               >
                 🏆 Results Bracket
@@ -789,8 +789,8 @@ export default function PollsPanel({ compact = false }) {
                 onClick={() => setActiveView('table')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   activeView === 'table'
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'
+                    ? 'cl-keep-white bg-indigo-600 text-white'
+                    : 'text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover'
                 }`}
               >
                 📅 Matchups Table
@@ -801,7 +801,7 @@ export default function PollsPanel({ compact = false }) {
                   onClick={() => setActiveView('manage')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     activeView === 'manage'
-                      ? 'bg-amber-600 text-white'
+                      ? 'cl-keep-white bg-amber-600 text-white'
                       : 'text-amber-300 hover:bg-amber-500/10'
                   }`}
                 >
@@ -813,13 +813,13 @@ export default function PollsPanel({ compact = false }) {
 
           {/* Progress Bar */}
           <div className="space-y-1">
-            <div className="h-2 w-full rounded-full bg-[#060e1a] overflow-hidden border border-[#1a2540]">
+            <div className="h-2 w-full rounded-full bg-cl-deep overflow-hidden border border-cl-border">
               <div
                 className="h-full bg-gradient-to-r from-indigo-500 via-cyan-400 to-emerald-400 transition-all duration-500"
                 style={{ width: `${Math.min(100, Math.round((completedCount / 31) * 100))}%` }}
               />
             </div>
-            <div className="flex justify-between text-[11px] text-slate-400">
+            <div className="flex justify-between text-[11px] text-cl-muted">
               <span>Round of 32</span>
               <span>Round of 16</span>
               <span>Quarter-Finals</span>
@@ -829,9 +829,9 @@ export default function PollsPanel({ compact = false }) {
           </div>
         </div>
       ) : (
-        <div className="bg-[#0b1220] border border-[#1a2540] rounded-xl p-6 text-center space-y-2">
-          <p className="text-lg font-semibold text-white">No World Cup tournament is active yet</p>
-          <p className="text-xs text-slate-400">
+        <div className="cl-card rounded-xl p-6 text-center space-y-2">
+          <p className="text-lg font-semibold text-cl-fg">No World Cup tournament is active yet</p>
+          <p className="text-xs text-cl-muted">
             {canManage
               ? 'Use the setup form below to upload 32 contenders and kick off Day 1 of the World Cup!'
               : 'Check back soon — a new 32-contender knockout World Cup will be starting shortly.'}
@@ -840,12 +840,12 @@ export default function PollsPanel({ compact = false }) {
       )}
 
       {bannerMessage ? (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200 flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300 flex items-center justify-between gap-3">
           <span>{bannerMessage}</span>
           <button
             type="button"
             onClick={() => setBannerMessage('')}
-            className="text-xs text-emerald-300/70 hover:text-emerald-100"
+            className="text-xs text-emerald-300/80 hover:text-emerald-200"
           >
             Dismiss
           </button>
@@ -853,25 +853,25 @@ export default function PollsPanel({ compact = false }) {
       ) : null}
 
       {error ? (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
           {error}
         </div>
       ) : null}
 
       {/* Champion Showcase when tournament is completed */}
       {worldCup?.status === 'completed' && worldCup?.champion ? (
-        <div className="rounded-2xl border-2 border-amber-400/60 bg-gradient-to-b from-amber-500/20 via-[#0b1220] to-[#0b1220] p-6 text-center space-y-4 shadow-[0_0_40px_rgba(251,191,36,0.15)]">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold uppercase tracking-widest">
+        <div className="rounded-2xl border-2 border-amber-400/60 bg-cl-elevated p-6 text-center space-y-4 shadow-[0_0_40px_rgba(251,191,36,0.12)]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-widest">
             👑 Tournament Champion
           </div>
           <div className="flex justify-center">
             <ContenderThumb item={worldCup.champion} size="xl" />
           </div>
           <div>
-            <h3 className="text-2xl sm:text-3xl font-extrabold text-amber-200">
+            <h3 className="text-2xl sm:text-3xl font-extrabold text-amber-300">
               {worldCup.champion.name}
             </h3>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-cl-muted mt-1">
               Seed #{worldCup.champion.seed} · Winner of the {worldCup.title}!
             </p>
           </div>
@@ -883,12 +883,12 @@ export default function PollsPanel({ compact = false }) {
         <div className="space-y-5">
           {/* Previous Match / Sudden Death Resolution Notice */}
           {lastResolved && (
-            <div className="rounded-xl border border-[#1e2d4d] bg-[#081121] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="rounded-xl border border-cl-border bg-cl-elevated px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5">
                 <ContenderThumb item={lastResolved.winner} size="sm" />
-                <span className="text-slate-300">
+                <span className="text-cl-muted">
                   <strong className="text-emerald-300">Previous Result (M{lastResolved.matchNumber} · {lastResolved.roundName}):</strong>{' '}
-                  <span className="font-semibold text-white">{lastResolved.winner?.name}</span> defeated{' '}
+                  <span className="font-semibold text-cl-fg">{lastResolved.winner?.name}</span> defeated{' '}
                   {lastResolved.winnerKey === 'a' ? lastResolved.slotB?.name : lastResolved.slotA?.name}{' '}
                   ({lastResolved.votesA}–{lastResolved.votesB})
                   {lastResolved.tiebreaker && lastResolved.tiebreakerVotedBy?.fullName
@@ -899,7 +899,7 @@ export default function PollsPanel({ compact = false }) {
               <button
                 type="button"
                 onClick={() => setActiveView('bracket')}
-                className="text-indigo-300 hover:text-indigo-200 font-medium"
+                className="text-indigo-300 hover:underline font-medium"
               >
                 View bracket →
               </button>
@@ -907,54 +907,54 @@ export default function PollsPanel({ compact = false }) {
           )}
 
           {activeMatch ? (
-            <div className="bg-[#0b1220] border border-[#1a2540] rounded-2xl overflow-visible shadow-xl">
+            <div className="cl-card rounded-2xl overflow-visible shadow-xl">
               {/* Sudden Death Tie-Breaker Announcement Banner */}
               {isTiebreaker ? (
-                <div className="px-5 py-4 bg-gradient-to-r from-amber-600/30 via-rose-600/30 to-amber-600/30 border-b border-amber-400/50 space-y-1">
-                  <div className="flex items-center gap-2 text-amber-200 font-extrabold text-sm sm:text-base uppercase tracking-wide">
+                <div className="px-5 py-4 bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-amber-500/20 border-b border-amber-400/50 space-y-1">
+                  <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm sm:text-base uppercase tracking-wide">
                     <span className="animate-bounce">⚡</span>
                     <span>Tie Announcement — Sudden Death Overtime!</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-amber-100/95 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-cl-fg leading-relaxed">
                     <strong>{activeMatch.slotA?.name}</strong> and <strong>{activeMatch.slotB?.name}</strong> finished tied at 17:00 at{' '}
                     <strong>{activeMatch.tiebreakerTiedScore ?? activeMatch.votesA}–{activeMatch.tiebreakerTiedScore ?? activeMatch.votesB}</strong>!
                     Everyone gets another vote — <strong>the first contender to receive an additional vote wins immediately</strong> and advances to the next round!
                   </p>
                 </div>
               ) : isWeekendBreak ? (
-                <div className="px-5 py-4 bg-gradient-to-r from-indigo-900/40 via-slate-900/60 to-indigo-900/40 border-b border-indigo-400/30 space-y-1">
-                  <div className="flex items-center gap-2 text-indigo-200 font-bold text-sm uppercase tracking-wide">
+                <div className="px-5 py-4 bg-indigo-500/10 border-b border-indigo-400/30 space-y-1">
+                  <div className="flex items-center gap-2 text-indigo-300 font-bold text-sm uppercase tracking-wide">
                     <span>⏸️</span>
                     <span>Weekend Break — Matchups Run Monday to Friday</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-cl-muted leading-relaxed">
                     No World Cup matchups take place on Saturdays or Sundays. Voting for{' '}
-                    <strong>{activeMatch.slotA?.name} vs {activeMatch.slotB?.name}</strong> opens on Monday and will be confirmed at <strong>17:00</strong>!
+                    <strong className="text-cl-fg">{activeMatch.slotA?.name} vs {activeMatch.slotB?.name}</strong> opens on Monday and will be confirmed at <strong>17:00</strong>!
                   </p>
                 </div>
               ) : null}
 
               {/* Match Header */}
-              <div className="px-5 py-4 border-b border-[#1a2540] bg-[#060e1a]/60 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-cl-border bg-cl-surface flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-semibold">
+                    <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-indigo-300 text-xs font-semibold">
                       {activeMatch.roundName}
                     </span>
-                    <span className="text-xs font-mono text-slate-400">
+                    <span className="text-xs font-mono text-cl-muted">
                       Match #{activeMatch.matchNumber} of 31
                     </span>
                     {!isTiebreaker ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-xs font-medium">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-xs font-medium">
                         ⏰ {confirmCountdown.label}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold">
                         ⚡ 17:00 Tie-Breaker · Next Vote Wins
                       </span>
                     )}
                   </div>
-                  <h3 className="text-lg font-bold text-white mt-1">
+                  <h3 className="text-lg font-bold text-cl-fg mt-1">
                     {activeMatch.slotA?.name} <span className="text-indigo-400 font-normal">vs</span> {activeMatch.slotB?.name}
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -1008,7 +1008,7 @@ export default function PollsPanel({ compact = false }) {
                               handleManagerAction('revert_match', { targetMatchNumber: revertTargetMatch });
                             }
                           }}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-cl-border bg-cl-surface text-cl-fg hover:bg-cl-surface-hover disabled:opacity-50"
                         >
                           Jump
                         </button>
@@ -1019,7 +1019,7 @@ export default function PollsPanel({ compact = false }) {
                         type="button"
                         disabled={actionBusy}
                         onClick={() => handleManagerAction('force_tiebreaker')}
-                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 disabled:opacity-50"
+                        className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
                         title="Announce a tie-breaker"
                       >
                         ⚡ Tie-Breaker
@@ -1029,7 +1029,7 @@ export default function PollsPanel({ compact = false }) {
                       type="button"
                       disabled={actionBusy}
                       onClick={() => handleManagerAction('advance_match')}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-500/40 bg-indigo-500/15 text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-indigo-500/40 bg-indigo-500/15 text-indigo-300 hover:bg-indigo-500/25 disabled:opacity-50"
                       title="Conclude this match now"
                     >
                       {actionBusy ? 'Updating…' : 'Conclude Early →'}
@@ -1054,10 +1054,10 @@ export default function PollsPanel({ compact = false }) {
                     const accentRing = key === 'a'
                       ? isSelected
                         ? 'border-indigo-400 bg-indigo-500/15 ring-2 ring-indigo-500/30'
-                        : 'border-[#1a2540] bg-[#060e1a] hover:border-indigo-500/50'
+                        : 'border-cl-border bg-cl-surface hover:border-indigo-500/50'
                       : isSelected
                         ? 'border-cyan-400 bg-cyan-500/15 ring-2 ring-cyan-500/30'
-                        : 'border-[#1a2540] bg-[#060e1a] hover:border-cyan-500/50';
+                        : 'border-cl-border bg-cl-surface hover:border-cyan-500/50';
 
                     return (
                       <div key={key} className="contents">
@@ -1076,7 +1076,7 @@ export default function PollsPanel({ compact = false }) {
                             } ${isWeekendBreak ? 'opacity-80 cursor-not-allowed' : ''}`}
                           >
                             <div className="w-full flex items-center justify-between text-xs">
-                              <span className="px-2 py-0.5 rounded bg-white/[0.06] font-mono text-slate-300">
+                              <span className="px-2 py-0.5 rounded bg-cl-elevated border border-cl-border font-mono text-cl-muted">
                                 Seed #{slot?.seed || (idx + 1)}
                               </span>
                               {isSelected && !isTiebreaker ? (
@@ -1084,7 +1084,7 @@ export default function PollsPanel({ compact = false }) {
                                   ✓ Your Vote
                                 </span>
                               ) : isTiebreaker && activeMatch.myRegularVote?.optionKey === key ? (
-                                <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[11px]">
+                                <span className="px-2 py-0.5 rounded bg-cl-elevated border border-cl-border text-cl-muted text-[11px]">
                                   Regular vote
                                 </span>
                               ) : null}
@@ -1093,19 +1093,19 @@ export default function PollsPanel({ compact = false }) {
                             <ContenderThumb item={slot} size="xl" className="shadow-lg group-hover:scale-105 transition-transform" />
 
                             <div className="space-y-1 w-full">
-                              <h4 className="text-lg sm:text-xl font-bold text-white">
+                              <h4 className="text-lg sm:text-xl font-bold text-cl-fg">
                                 {slot?.name || option.label}
                               </h4>
-                              <p className="text-xs text-slate-400 font-mono">
+                              <p className="text-xs text-cl-muted font-mono">
                                 {option.votes} vote{option.votes === 1 ? '' : 's'} ({option.percent || 0}%)
                               </p>
                             </div>
 
                             {/* Progress Bar */}
-                            <div className="w-full h-2.5 rounded-full bg-[#0b1220] overflow-hidden border border-white/[0.06]">
+                            <div className="w-full h-2.5 rounded-full bg-cl-deep overflow-hidden border border-cl-border">
                               <div
                                 className={`h-full transition-all duration-300 ${
-                                  key === 'a' ? 'bg-indigo-500' : 'bg-cyan-400'
+                                  key === 'a' ? 'bg-indigo-500' : 'bg-cyan-500'
                                 }`}
                                 style={{ width: `${option.percent || 0}%` }}
                               />
@@ -1114,14 +1114,14 @@ export default function PollsPanel({ compact = false }) {
                             <span
                               className={`w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-colors ${
                                 isTiebreaker
-                                  ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 shadow-md'
+                                  ? 'cl-keep-white bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-md'
                                   : isWeekendBreak
-                                    ? 'bg-slate-800 text-slate-400'
+                                    ? 'bg-cl-elevated border border-cl-border text-cl-muted'
                                     : isSelected
                                       ? key === 'a'
-                                        ? 'bg-indigo-600 text-white'
-                                        : 'bg-cyan-600 text-white'
-                                      : 'bg-white/[0.07] text-slate-100 group-hover:bg-indigo-600 group-hover:text-white'
+                                        ? 'cl-keep-white bg-indigo-600 text-white'
+                                        : 'cl-keep-white bg-cyan-600 text-white'
+                                      : 'bg-cl-elevated border border-cl-border text-cl-fg group-hover:bg-indigo-600 group-hover:border-indigo-500 group-hover:text-white'
                               }`}
                             >
                               {voting
@@ -1286,8 +1286,8 @@ export default function PollsPanel({ compact = false }) {
                     onClick={() => setTableFilter(f.id)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                       tableFilter === f.id
-                        ? 'bg-indigo-600 text-white'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'cl-keep-white bg-indigo-600 text-white'
+                        : 'text-cl-muted hover:text-cl-fg'
                     }`}
                   >
                     {f.label}
@@ -1336,7 +1336,7 @@ export default function PollsPanel({ compact = false }) {
                           ? 'bg-amber-500/10'
                           : isLive
                             ? 'bg-indigo-500/10'
-                            : 'hover:bg-white/[0.02]'
+                            : 'hover:bg-cl-surface'
                       }
                     >
                       <td className="py-3 px-4 font-mono font-bold text-slate-300">
@@ -1489,7 +1489,7 @@ export default function PollsPanel({ compact = false }) {
                   <button
                     type="submit"
                     disabled={actionBusy}
-                    className="px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"
+                    className="cl-keep-white px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white"
                   >
                     Save Changes
                   </button>
@@ -1560,14 +1560,14 @@ export default function PollsPanel({ compact = false }) {
                 <button
                   type="button"
                   onClick={() => setShowPasteModal((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[#1a2540] text-slate-300 hover:bg-white/[0.04]"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-cl-border text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover"
                 >
                   📋 Paste 32 Names
                 </button>
                 <button
                   type="button"
                   onClick={shuffleContenders}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[#1a2540] text-slate-300 hover:bg-white/[0.04]"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-cl-border text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover"
                 >
                   🎲 Shuffle Draw
                 </button>
@@ -1590,7 +1590,7 @@ export default function PollsPanel({ compact = false }) {
                     <button
                       type="button"
                       onClick={applyPastedNames}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white"
+                      className="cl-keep-white px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white"
                     >
                       Apply Names
                     </button>
@@ -1662,7 +1662,7 @@ export default function PollsPanel({ compact = false }) {
                             >
                               <label className="relative cursor-pointer group flex-shrink-0" title="Click to upload image">
                                 <ContenderThumb item={item} label={item.name || `#${slotIdx + 1}`} size="lg" />
-                                <span className="absolute inset-0 rounded-xl bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs text-white font-semibold transition-opacity">
+                                <span className="cl-keep-white absolute inset-0 rounded-xl bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs text-white font-semibold transition-opacity">
                                   {isBusy ? '…' : '📷'}
                                 </span>
                                 <input
@@ -1701,7 +1701,7 @@ export default function PollsPanel({ compact = false }) {
                 <button
                   type="submit"
                   disabled={creatingWc || bulkUploading}
-                  className="px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 disabled:opacity-50 text-white shadow-lg"
+                  className="cl-keep-white px-6 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 disabled:opacity-50 text-white shadow-lg"
                 >
                   {creatingWc ? 'Launching World Cup…' : '🏆 Launch 32-Contender World Cup'}
                 </button>

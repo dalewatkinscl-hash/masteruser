@@ -10,6 +10,7 @@ import RollCallBanner from '../components/RollCallBanner';
 import SubmitBumpCardCta from '../components/SubmitBumpCardCta';
 import {
   ChatBubblesIcon,
+  ClipboardCheckIcon,
   ExternalLinkIcon,
   FolderCheckIcon,
   GamepadIcon,
@@ -52,7 +53,9 @@ export default function MyHub() {
     openMultiplayerLobbies,
     managedStaffSummary,
     hasManagedStaff,
+    rollCalls,
     unansweredRollCallCount,
+    respondedRollCallCount,
     emergencyPhone,
   } = usePortalShell();
 
@@ -81,12 +84,22 @@ export default function MyHub() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {unansweredRollCallCount > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-300">
+          {unansweredRollCallCount > 0 ? (
+            <Link
+              to="/dashboard/my-roll-calls"
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25 transition-colors"
+            >
               <span className="h-2 w-2 rounded-full bg-indigo-400 animate-pulse" />
               {unansweredRollCallCount} roll call awaiting response
-            </span>
-          )}
+            </Link>
+          ) : respondedRollCallCount > 0 ? (
+            <Link
+              to="/dashboard/my-roll-calls"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+            >
+              ✓ {respondedRollCallCount} roll call response{respondedRollCallCount === 1 ? '' : 's'} · Change
+            </Link>
+          ) : null}
           {pendingCaseCount > 0 && (
             <Link
               to="/dashboard/my-cases"
@@ -110,7 +123,7 @@ export default function MyHub() {
 
       {/* Urgent Action Strip */}
       <section className="space-y-4" aria-label="Priority actions">
-        <RollCallBanner />
+        <RollCallBanner onlyUnanswered />
 
         {pendingCaseCount > 0 && (
           <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -308,6 +321,27 @@ export default function MyHub() {
                 </span>
                 <span className="text-xs text-cl-muted">→</span>
               </Link>
+
+              {rollCalls.length > 0 && (
+                <Link
+                  to="/dashboard/my-roll-calls"
+                  className="flex items-center justify-between rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3.5 py-2.5 text-sm font-medium text-cl-fg transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ClipboardCheckIcon className="w-4 h-4 text-cl-accent" />
+                    My Roll Calls
+                  </span>
+                  {unansweredRollCallCount > 0 ? (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">
+                      {unansweredRollCallCount} awaiting
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      {respondedRollCallCount} responded
+                    </span>
+                  )}
+                </Link>
+              )}
 
               {hasManagedStaff && (
                 <Link

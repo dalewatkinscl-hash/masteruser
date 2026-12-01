@@ -9,6 +9,7 @@ import {
 import {
   CASE_TABLE_COLUMNS,
   DEFAULT_VISIBLE_CASE_COLUMN_IDS,
+  caseDateSortKey,
   caseIsVisibleToEmployee,
   collectCaseColumnFilterOptions,
   createEmptyCaseColumnFilters,
@@ -42,9 +43,46 @@ const STATUS_FILTER_LABELS = {
   closed: 'Closed',
 };
 
+function getLondonTodayIso() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/London',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function subtractDaysIso(isoDate, days) {
+  const parts = String(isoDate || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function isCaseClosed(item) {
+  return item?.status === 'closed' || item?.stage === 'closed';
+}
+
+function matchesViewPreset(item, viewPreset, cutoff7, cutoff30) {
+  if (viewPreset === 'open') return !isCaseClosed(item);
+  if (viewPreset === 'last7') {
+    const key = caseDateSortKey(item);
+    return Boolean(key && (!cutoff7 || key >= cutoff7));
+  }
+  if (viewPreset === 'last30') {
+    const key = caseDateSortKey(item);
+    return Boolean(key && (!cutoff30 || key >= cutoff30));
+  }
+  return true;
+}
+
 function matchesStatusFilter(item, statusFilter) {
   if (!statusFilter) return true;
-  const isClosed = item.status === 'closed' || item.stage === 'closed';
+  const isClosed = isCaseClosed(item);
   if (statusFilter === 'open') {
     return !isClosed;
   }
@@ -208,6 +246,7 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [viewPreset, setViewPreset] = useState('last7');
   const [statusFilter, setStatusFilter] = useState('');
   const [familyFilter, setFamilyFilter] = useState('');
   const [attentionOnly, setAttentionOnly] = useState(false);
@@ -378,9 +417,21 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
     load();
   }, [mineOnly, attentionOnly, familyFilter, accidentsOnly]);
 
+  const todayIso = getLondonTodayIso();
+  const cutoff7 = useMemo(() => subtractDaysIso(todayIso, 7), [todayIso]);
+  const cutoff30 = useMemo(() => subtractDaysIso(todayIso, 30), [todayIso]);
+
+  const presetCounts = useMemo(() => ({
+    last7: cases.filter((item) => matchesViewPreset(item, 'last7', cutoff7, cutoff30)).length,
+    last30: cases.filter((item) => matchesViewPreset(item, 'last30', cutoff7, cutoff30)).length,
+    open: cases.filter((item) => !isCaseClosed(item)).length,
+    all: cases.length,
+  }), [cases, cutoff7, cutoff30]);
+
   const baseFilteredCases = useMemo(() => {
     const query = search.trim().toLowerCase();
     return cases.filter((item) => {
+      if (!matchesViewPreset(item, viewPreset, cutoff7, cutoff30)) return false;
       if (!matchesStatusFilter(item, statusFilter)) return false;
       if (!query) return true;
       const haystack = [
@@ -400,7 +451,7 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
       ].filter(Boolean).join(' ').toLowerCase();
       return haystack.includes(query);
     });
-  }, [cases, search, statusFilter]);
+  }, [cases, viewPreset, cutoff7, cutoff30, search, statusFilter]);
 
   const filteredCases = useMemo(() => {
     const columnFiltered = filterCasesByColumns(baseFilteredCases, columnFilters);
@@ -468,6 +519,13 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
   };
 
   const hasActiveColumnFilters = Object.values(columnFilters).some((values) => (values || []).length > 0);
+
+  const selectViewPreset = (nextPreset) => {
+    setViewPreset(nextPreset);
+    if (nextPreset === 'open' && statusFilter === 'closed') {
+      setStatusFilter('');
+    }
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -558,7 +616,45 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
         </div>
       </div>
 
-      <div className="px-4 sm:px-8 py-4 border-b border-[#1a2540] bg-[#060e1a]/30 flex gap-3 flex-wrap items-center">
+      <div className="px-4 sm:px-8 py-4 border-b border-cl-border bg-[#060e1a]/30 space-y-3">
+        <div
+          role="group"
+          aria-label="Case timeframe and open status filter"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {[
+            { id: 'last7', label: 'Last 7 days', count: presetCounts.last7 },
+            { id: 'last30', label: 'Last 30 days', count: presetCounts.last30 },
+            { id: 'open', label: 'Current open', count: presetCounts.open },
+            { id: 'all', label: 'All cases', count: presetCounts.all },
+          ].map((preset) => {
+            const active = viewPreset === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectViewPreset(preset.id)}
+                className={`inline-flex items-center gap-2 min-h-10 px-3.5 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                  active
+                    ? 'cl-keep-white bg-indigo-600 border-indigo-500 text-white shadow-sm'
+                    : 'border-cl-border bg-cl-surface text-cl-muted hover:text-cl-fg hover:bg-cl-surface-hover'
+                }`}
+              >
+                <span>{preset.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums leading-none ${
+                    active ? 'bg-white/20 text-white' : 'bg-cl-elevated text-cl-muted'
+                  }`}
+                >
+                  {preset.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex gap-3 flex-wrap items-center">
         <input
           type="search"
           value={search}
@@ -580,7 +676,13 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
         )}
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            const nextStatus = e.target.value;
+            setStatusFilter(nextStatus);
+            if (nextStatus === 'closed' && viewPreset === 'open') {
+              setViewPreset('all');
+            }
+          }}
           className="w-full sm:w-auto min-h-11 bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-3 py-2.5"
         >
           {STATUS_OPTIONS.map((status) => (
@@ -671,6 +773,7 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
         <span className="text-sm text-slate-500">
           {filteredCases.length} of {cases.length} shown
         </span>
+        </div>
       </div>
 
       <div className="flex-1 overflow-auto p-4 sm:p-8">
@@ -679,7 +782,46 @@ export default function DisciplinaryDashboard({ accidentsOnly = false }) {
         ) : error ? (
           <div className="bg-red-500/10 border border-red-500/25 rounded-lg p-4 text-red-300 text-sm">{error}</div>
         ) : filteredCases.length === 0 ? (
-          <p className="text-sm text-slate-500 text-center py-8">No cases found.</p>
+          <div className="text-center py-8 space-y-3">
+            <p className="text-sm text-slate-500">
+              {viewPreset === 'last7'
+                ? 'No cases found in the last 7 days.'
+                : viewPreset === 'last30'
+                  ? 'No cases found in the last 30 days.'
+                  : viewPreset === 'open'
+                    ? 'No open cases found.'
+                    : 'No cases found.'}
+            </p>
+            {cases.length > 0 && viewPreset !== 'all' && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {viewPreset !== 'open' && presetCounts.open > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => selectViewPreset('open')}
+                    className="px-3.5 py-2 rounded-lg border border-cl-border bg-cl-surface hover:bg-cl-surface-hover text-xs font-medium text-cl-fg transition-colors"
+                  >
+                    View current open ({presetCounts.open})
+                  </button>
+                )}
+                {viewPreset === 'last7' && presetCounts.last30 > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => selectViewPreset('last30')}
+                    className="px-3.5 py-2 rounded-lg border border-cl-border bg-cl-surface hover:bg-cl-surface-hover text-xs font-medium text-cl-fg transition-colors"
+                  >
+                    View last 30 days ({presetCounts.last30})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => selectViewPreset('all')}
+                  className="px-3.5 py-2 rounded-lg border border-cl-border bg-cl-surface hover:bg-cl-surface-hover text-xs font-medium text-cl-fg transition-colors"
+                >
+                  Show all cases ({presetCounts.all})
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           <>
             <div className="md:hidden space-y-3">

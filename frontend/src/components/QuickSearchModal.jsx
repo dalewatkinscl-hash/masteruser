@@ -89,6 +89,7 @@ export default function QuickSearchModal() {
       { id: 'page-profile', group: 'Pages', label: t('nav.myProfile') || 'My Profile', subtitle: 'Personal details & password', to: '/dashboard/profile' },
       hasManagedStaff && { id: 'page-team', group: 'Pages', label: t('nav.myTeam') || 'My Team', subtitle: 'Managed staff & cover', to: '/dashboard/team' },
       { id: 'page-my-cases', group: 'Pages', label: t('nav.myCases') || 'My Cases', subtitle: 'Return to work, file notes & outcomes', to: '/dashboard/my-cases' },
+      { id: 'page-my-roll-calls', group: 'Pages', label: t('nav.myRollCalls') || 'My Roll Calls', subtitle: 'View & update your roll call responses', to: '/dashboard/my-roll-calls' },
       { id: 'page-bump', group: 'Pages', label: 'Submit Bump Card', subtitle: 'Report a vehicle bump or incident', to: '/dashboard/bump-card' },
       { id: 'page-emergency', group: 'Pages', label: t('tabs.emergencyPhone') || 'Emergency Phone', subtitle: 'On-call manager rota & number', to: '/dashboard/emergency-phone' },
       { id: 'page-polls', group: 'Company Hub', label: t('tabs.polls') || 'Polls & World Cup', subtitle: 'Company Hub · Polls', to: '/dashboard/hub/polls' },

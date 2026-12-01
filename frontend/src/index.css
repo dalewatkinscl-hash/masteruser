@@ -233,7 +233,7 @@ html:not([data-theme='dark']) [class*='border-[#1a2540]'] {
 }
 
 /* Remap text-white onto dark foreground ONLY when NOT sitting on a solid coloured button/badge */
-html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-keep-white):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class*='bg-amber-5']):not([class*='bg-amber-6']):not([class*='bg-red-6']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class*='bg-cl-accent']) {
+html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-keep-white):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class*='bg-amber-5']):not([class*='bg-amber-6']):not([class*='bg-cyan-6']):not([class*='bg-red-6']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class*='bg-cl-accent']) {
   color: var(--cl-foreground) !important;
 }
 
@@ -247,6 +247,7 @@ html:not([data-theme='dark']) [class*='bg-emerald-6'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-rose-6'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-amber-5'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-amber-6'][class*='text-white'],
+html:not([data-theme='dark']) [class*='bg-cyan-6'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-red-6'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-blue-6'][class*='text-white'],
 html:not([data-theme='dark']) [class*='bg-violet-6'][class*='text-white'],

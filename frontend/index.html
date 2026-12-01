@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,7 @@
       name="description"
       content="Country Lion Employee Portal — profile, people cases, HR tools, and workplace apps for Country Lion staff."
     />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#f3f5f9" />
     <meta name="application-name" content="Country Lion Employee Portal" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
@@ -36,13 +36,14 @@
     <script>
       (function () {
         try {
-          var raw = String(localStorage.getItem('cl_employee_portal_theme') || '').toLowerCase();
+          var raw = String(localStorage.getItem('cl_employee_portal_theme_v2') || '').toLowerCase();
           var map = { corporate: 'light', nord: 'light', autumn: 'light', cupcake: 'light', business: 'dark', night: 'dark', forest: 'dark', sunset: 'dark', aqua: 'dark', aurora: 'dark' };
           var theme = map[raw] || raw;
-          if (theme === 'light' || theme === 'dark' || theme === 'kawaii') {
-            document.documentElement.dataset.theme = theme;
-            document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
+          if (theme !== 'light' && theme !== 'dark' && theme !== 'kawaii') {
+            theme = 'light';
           }
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
         } catch (e) {}
       })();
     </script>
