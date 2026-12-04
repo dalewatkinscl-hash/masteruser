@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 const LEGACY_STORAGE_KEY = 'cl_employee_portal_theme';
 const STORAGE_KEY = 'cl_employee_portal_theme_v2';
+const SHARED_COOKIE_NAME = 'cl_theme';
 const DEFAULT_THEME = 'light';
 const ThemeContext = createContext(null);
 
@@ -37,6 +38,30 @@ export function normalizePortalTheme(value) {
   return THEMES.has(theme) ? theme : '';
 }
 
+function readThemeCookie() {
+  if (typeof document === 'undefined') return '';
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)cl_theme=([^;]+)/);
+    return match ? normalizePortalTheme(decodeURIComponent(match[1])) : '';
+  } catch {
+    return '';
+  }
+}
+
+function writeThemeCookie(theme) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const normalized = normalizePortalTheme(theme) || DEFAULT_THEME;
+  const base = `${SHARED_COOKIE_NAME}=${encodeURIComponent(normalized)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
+  try {
+    if (window.location.hostname.endsWith('countrylion.co.uk')) {
+      document.cookie = `${base}; Domain=.countrylion.co.uk`;
+    }
+    document.cookie = base;
+  } catch {
+    // ignore
+  }
+}
+
 function writeStoredTheme(theme) {
   if (typeof window === 'undefined') return;
   try {
@@ -44,12 +69,15 @@ function writeStoredTheme(theme) {
   } catch {
     // ignore
   }
+  writeThemeCookie(theme);
 }
 
 function getInitialTheme() {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    const cookieTheme = readThemeCookie();
+    if (cookieTheme) return cookieTheme;
     const stored = normalizePortalTheme(window.localStorage.getItem(STORAGE_KEY));
     if (stored) return stored;
   } catch {
@@ -62,6 +90,7 @@ function applyTheme(theme) {
   if (typeof document === 'undefined') return;
   const next = normalizePortalTheme(theme) || DEFAULT_THEME;
   document.documentElement.setAttribute('data-theme', next);
+  document.documentElement.classList.toggle('dark', !LIGHT_THEMES.has(next));
   document.documentElement.style.colorScheme = LIGHT_THEMES.has(next) ? 'light' : 'dark';
 }
 
@@ -73,6 +102,29 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    const syncFromCookie = () => {
+      if (themeEnforced && assignedTheme) return;
+      const cookieTheme = readThemeCookie();
+      if (!cookieTheme) return;
+      setThemeState((prev) => (prev === cookieTheme ? prev : cookieTheme));
+      try {
+        window.localStorage.setItem(STORAGE_KEY, cookieTheme);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('focus', syncFromCookie);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncFromCookie();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', syncFromCookie);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [themeEnforced, assignedTheme]);
 
   const setTheme = useCallback((next) => {
     const normalized = normalizePortalTheme(next) || DEFAULT_THEME;

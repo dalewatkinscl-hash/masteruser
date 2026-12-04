@@ -10,6 +10,16 @@ export const KNOWN_FEATURES = [
     label: 'Finance reports',
     description: 'Country Lion Reports — Private Hire, Contracts, By vehicle, By driver',
   },
+  {
+    key: 'basic_employee_directory',
+    label: 'Basic employee list',
+    description: 'Junior staff: view active employees showing Name, Role & Department only',
+  },
+  {
+    key: 'prompt_bump_card',
+    label: 'Prompt bump card',
+    description: 'Prompt a driver to complete a bump card without People Cases access',
+  },
 ];
 
 export const FEATURE_KEYS = KNOWN_FEATURES.map((feature) => feature.key);

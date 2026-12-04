@@ -15,17 +15,11 @@ import {
 } from '../lib/funRotation';
 
 const WordlePanel = lazy(() => import('./WordlePanel'));
-const NonogramPanel = lazy(() => import('./NonogramPanel'));
 const SokobanPanel = lazy(() => import('./SokobanPanel'));
-const BogglePanel = lazy(() => import('./BogglePanel'));
 const ConnectionsPanel = lazy(() => import('./ConnectionsPanel'));
 const EncloseDailyPanel = lazy(() => import('./EnclosePanel').then((m) => ({ default: m.EncloseDailyPanel })));
-const LetterboxDailyPanel = lazy(() => import('./LetterboxPanel').then((m) => ({ default: m.LetterboxDailyPanel })));
 const PipesDailyPanel = lazy(() => import('./PipesPanel').then((m) => ({ default: m.PipesDailyPanel })));
 const ToolboxKickDailyPanel = lazy(() => import('./ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickDailyPanel })));
-const WantedDailyPanel = lazy(() => import('./WantedPanel').then((m) => ({ default: m.WantedDailyPanel })));
-const StackWalkDailyPanel = lazy(() => import('./StackWalkPanel').then((m) => ({ default: m.StackWalkDailyPanel })));
-const CountryHolesDailyPanel = lazy(() => import('./CountryHolesPanel').then((m) => ({ default: m.CountryHolesDailyPanel })));
 const CoachParkDailyPanel = lazy(() => import('./CoachParkPanel').then((m) => ({ default: m.CoachParkDailyPanel })));
 
 async function readJsonResponse(res) {
@@ -73,18 +67,12 @@ const FUN_SECTION_STORAGE_KEY = 'employee-fun-open-sections-v2';
 const DEFAULT_OPEN_SECTIONS = {
   trivia: false,
   wordle: false,
-  nonogram: false,
   sokoban: false,
-  boggle: false,
   connections: false,
   enclose: false,
   enclosePractice: false,
-  letterbox: false,
-  letterboxPractice: false,
   pipes: false,
   toolboxkick: false,
-  wanted: false,
-  stackwalk: false,
   coachpark: false,
   achievements: false,
 };
@@ -586,27 +574,11 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
       title: 'Daily Wordle',
       render: () => <WordlePanel currentUserUid={currentUserUid} onAchievements={refreshAchievements} />,
     },
-    nonogram: {
-      id: 'nonogram',
-      title: 'Daily Nonogram',
-      render: () => <NonogramPanel currentUserUid={currentUserUid} onAchievements={refreshAchievements} />,
-    },
     sokoban: {
       id: 'sokoban',
       title: 'Daily Sokoban',
       render: () => (
         <SokobanPanel
-          currentUserUid={currentUserUid}
-          onAchievements={refreshAchievements}
-          isAdmin={isAdmin}
-        />
-      ),
-    },
-    boggle: {
-      id: 'boggle',
-      title: 'Daily Boggle',
-      render: () => (
-        <BogglePanel
           currentUserUid={currentUserUid}
           onAchievements={refreshAchievements}
           isAdmin={isAdmin}
@@ -629,16 +601,6 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
       title: 'Daily Enclose',
       render: () => (
         <EncloseDailyPanel
-          currentUserUid={currentUserUid}
-          onAchievements={refreshAchievements}
-        />
-      ),
-    },
-    letterbox: {
-      id: 'letterbox',
-      title: 'Daily Letter Box',
-      render: () => (
-        <LetterboxDailyPanel
           currentUserUid={currentUserUid}
           onAchievements={refreshAchievements}
         />
@@ -668,37 +630,6 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
           onAchievements={refreshAchievements}
           isAdmin={isAdmin}
         />
-      ),
-    },
-    wanted: {
-      id: 'wanted',
-      title: 'Daily Wanted',
-      render: () => (
-        <WantedDailyPanel
-          currentUserUid={currentUserUid}
-          onAchievements={refreshAchievements}
-          isAdmin={isAdmin}
-        />
-      ),
-    },
-    stackwalk: {
-      id: 'stackwalk',
-      title: "O Dell's Amazon Run",
-      render: () => (
-        <StackWalkDailyPanel
-          currentUserUid={currentUserUid}
-          onAchievements={refreshAchievements}
-          isAdmin={isAdmin}
-          onUnavailable={() => markGameUnavailable('stackwalk')}
-          onRotationSync={syncRotationFromGame}
-        />
-      ),
-    },
-    countryholes: {
-      id: 'countryholes',
-      title: 'Country Holes',
-      render: () => (
-        <CountryHolesDailyPanel />
       ),
     },
     coachpark: {
@@ -776,20 +707,11 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
           {rotation.games?.includes('toolboxkick')
             ? ' Little Dicks Toolbox: one round a day (all or nothing or 3 goes) — furthest distance wins.'
             : ''}
-          {rotation.games?.includes('wanted')
-            ? ' Wanted: one attempt — Standard then Impossible; fastest combined time wins.'
-            : ''}
-          {rotation.games?.includes('countryholes')
-            ? ' Country Holes: tap to aim, then Swing — stop the meter. Today’s course is new.'
-            : ''}
-          {rotation.games?.includes('stackwalk')
-            ? " O Dell's Amazon Run: deliver parcels on foot — one more every 10 m; furthest wins."
-            : ''}
           {rotation.games?.includes('coachpark')
             ? ' Coach Park: 3 tries a day — steer & throttle don’t auto-reset; ease the coach into the yellow box (+5s per bump).'
             : ''}
           {todayKey >= PERMANENT_FUN_FROM
-            ? ' Wordle, Boggle, Connections, Little Dicks Toolbox, and Daily Wanted stay in rotation every weekday.'
+            ? ' Wordle, Connections, Little Dicks Toolbox, and Coach Park stay in rotation every weekday.'
             : todayKey >= '2026-08-26'
               ? ` From ${PERMANENT_FUN_FROM}, Wordle and Little Dicks Toolbox stay in rotation every weekday.`
               : ''}

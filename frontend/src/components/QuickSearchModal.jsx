@@ -4,13 +4,18 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortalShell } from '../context/PortalShellContext';
 import { getAccessibleExternalPortals } from '../config/portals';
-import { canViewAllEmployeeProfiles, readJsonResponse } from '../utils/employeeProfile';
+import {
+  canViewAllEmployeeProfiles,
+  canViewBasicEmployeeDirectory,
+  isBasicEmployeeDirectoryOnly,
+  readJsonResponse,
+} from '../utils/employeeProfile';
 import { canAccessAppraisals } from '../utils/appraisals';
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
-import { canAccessBonusAdmin, canAccessFinanceReports } from '../utils/featureAccess';
+import { canAccessBonusAdmin, canAccessFinanceReports, canPromptBumpCard } from '../utils/featureAccess';
 import { canManagePortalAccess } from '../utils/portalAccess';
 import { formatCaseTitleDisplay } from '../utils/peopleCasesDirectory';
-import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
+import { SHOW_COACH_CAPITALIST, SHOW_COUNTRY_HOLES } from '../utils/featureFlags';
 import { CloseIcon, ExternalLinkIcon, SearchIcon } from './PortalIcons';
 
 export default function QuickSearchModal() {
@@ -28,10 +33,13 @@ export default function QuickSearchModal() {
 
   const isAdmin = canManagePortalAccess(user);
   const canDirectory = canViewAllEmployeeProfiles(user);
+  const canBasicDirectory = canViewBasicEmployeeDirectory(user);
+  const isBasicOnly = isBasicEmployeeDirectoryOnly(user);
   const canCases = canManagePeopleCases(user);
   const canAppraisals = canAccessAppraisals(user);
   const canBonus = canAccessBonusAdmin(user);
   const canReports = canAccessFinanceReports(user);
+  const canBumpPrompt = canPromptBumpCard(user);
 
   useEffect(() => {
     if (!quickSearchOpen) {
@@ -43,7 +51,7 @@ export default function QuickSearchModal() {
     window.setTimeout(() => inputRef.current?.focus(), 20);
 
     if (!user?.uid || loadedUidRef.current === user.uid) return;
-    if (!canDirectory && !canCases) return;
+    if (!canBasicDirectory && !canCases) return;
 
     let cancelled = false;
     setLoadingRemote(true);
@@ -51,7 +59,7 @@ export default function QuickSearchModal() {
     (async () => {
       try {
         const tasks = [];
-        if (canDirectory || canCases) {
+        if (canBasicDirectory || canCases) {
           tasks.push(
             fetch('/api/getEmployeeProfiles', { credentials: 'include' })
               .then((res) => readJsonResponse(res).then((d) => ({ ok: res.ok, d })))
@@ -96,16 +104,23 @@ export default function QuickSearchModal() {
       { id: 'page-suggestions', group: 'Company Hub', label: t('tabs.suggestions') || 'Suggestions', subtitle: 'Company Hub · Suggestion Box', to: '/dashboard/hub/suggestions' },
       user?.canIssueKudos && { id: 'page-kudos', group: 'Company Hub', label: t('tabs.kudos') || 'Kudos', subtitle: 'Company Hub · Send Kudos', to: '/dashboard/hub/kudos' },
       { id: 'page-fun', group: 'Fun & Arcade', label: 'Daily Games', subtitle: 'Fun & Arcade', to: '/dashboard/fun/daily' },
-      { id: 'page-multiplayer', group: 'Fun & Arcade', label: t('tabs.multiplayer') || 'Multiplayer', subtitle: 'Fun & Arcade', to: '/dashboard/fun/multiplayer' },
       SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked && { id: 'page-ccap', group: 'Fun & Arcade', label: 'Coach Capitalist', subtitle: 'Fun & Arcade', to: '/dashboard/fun/coach-capitalist' },
-      { id: 'page-holes', group: 'Fun & Arcade', label: 'Country Holes', subtitle: 'Fun & Arcade', to: '/dashboard/fun/country-holes' },
+      SHOW_COUNTRY_HOLES && { id: 'page-holes', group: 'Fun & Arcade', label: 'Country Holes', subtitle: 'Fun & Arcade', to: '/dashboard/fun/country-holes' },
       { id: 'page-boards', group: 'Fun & Arcade', label: 'Wallet & Leaderboards', subtitle: 'Fun & Arcade', to: '/dashboard/fun/leaderboards' },
-      canDirectory && { id: 'hr-emp', group: 'People & HR', label: 'Employees Directory', subtitle: 'Browse & edit staff profiles', to: '/dashboard/hr/employees' },
+      canBasicDirectory && {
+        id: 'hr-emp',
+        group: 'People & HR',
+        label: 'Employees Directory',
+        subtitle: isBasicOnly ? 'Staff directory — name, role & department' : 'Browse & edit staff profiles',
+        to: '/dashboard/hr/employees',
+      },
+      (canDirectory || canCases || hasManagedStaff) && { id: 'hr-probation', group: 'People & HR', label: 'Employee Probation', subtitle: 'Track 6-month probations, review meetings & outcome letters', to: '/dashboard/hr/probation' },
       canDirectory && { id: 'hr-milestones', group: 'People & HR', label: 'Birthdays & Anniversaries', subtitle: 'Upcoming staff milestones', to: '/dashboard/hr/employees/milestones' },
       isAdmin && { id: 'hr-dup', group: 'People & HR', label: 'Duplicate Employees', subtitle: 'Review & merge duplicate accounts', to: '/dashboard/hr/employees/duplicates' },
       canDirectory && { id: 'hr-roll', group: 'People & HR', label: 'Roll Calls', subtitle: 'Distribute & track roll call responses', to: '/dashboard/hr/roll-calls' },
       canCases && { id: 'hr-cases', group: 'People & HR', label: 'People Cases', subtitle: 'Disciplinary, grievance & RTW cases', to: '/dashboard/hr/cases' },
       canCases && { id: 'hr-cases-new', group: 'People & HR', label: 'New People Case / RTW', subtitle: 'Start a case or Return to Work interview', to: '/dashboard/hr/cases/new' },
+      canBumpPrompt && { id: 'fleet-bump-prompt', group: 'Fleet & Safety', label: 'Prompt Bump Card', subtitle: 'Send a bump card task to a driver', to: '/dashboard/hr/cases/bump-prompt' },
       canCases && { id: 'hr-accidents', group: 'People & HR', label: 'Vehicle Accidents', subtitle: 'Penalty points & accident tracking', to: '/dashboard/hr/vehicle-accidents' },
       canCases && { id: 'hr-measures', group: 'People & HR', label: 'Active Disciplinary Measures', subtitle: 'Live warnings & work restrictions', to: '/dashboard/hr/active-disciplinary-measures' },
       canAppraisals && { id: 'hr-appraisals', group: 'People & HR', label: 'Appraisals', subtitle: 'Quarterly performance reviews', to: '/dashboard/hr/appraisals' },
@@ -118,7 +133,7 @@ export default function QuickSearchModal() {
       isAdmin && { id: 'adm-fun', group: 'Admin', label: 'Fun Admin', subtitle: 'Rotation, coins & game builders', to: '/dashboard/fun-admin' },
     ];
     return list.filter(Boolean);
-  }, [t, hasManagedStaff, user, canDirectory, canCases, canAppraisals, canBonus, canReports, isAdmin]);
+  }, [t, hasManagedStaff, user, canDirectory, canBasicDirectory, isBasicOnly, canCases, canAppraisals, canBonus, canReports, canBumpPrompt, isAdmin]);
 
   const portalEntries = useMemo(
     () => getAccessibleExternalPortals(user, t).map((p) => ({
@@ -147,14 +162,31 @@ export default function QuickSearchModal() {
 
     const matchedEmployees = q
       ? employees
-        .filter((emp) => matchesText(emp.fullName) || matchesText(emp.email) || matchesText(emp.employeeProfile?.department) || matchesText(emp.employeeProfile?.jobRole))
+        .filter((emp) => (
+          isBasicOnly
+            ? (
+              matchesText(emp.fullName)
+              || matchesText(emp.employeeProfile?.department)
+              || matchesText(emp.employeeProfile?.jobRole)
+            )
+            : (
+              matchesText(emp.fullName)
+              || matchesText(emp.email)
+              || matchesText(emp.employeeProfile?.department)
+              || matchesText(emp.employeeProfile?.jobRole)
+            )
+        ))
         .slice(0, 6)
         .map((emp) => ({
           id: `emp-${emp.uid}`,
           group: 'Employees',
-          label: emp.fullName || emp.email || 'Employee',
-          subtitle: [emp.employeeProfile?.jobRole, emp.employeeProfile?.department, emp.email].filter(Boolean).join(' · '),
-          to: canDirectory ? `/dashboard/hr/employees/${emp.uid}` : `/dashboard/hr/cases/new`,
+          label: emp.fullName || (!isBasicOnly && emp.email) || 'Employee',
+          subtitle: isBasicOnly
+            ? [emp.employeeProfile?.jobRole, emp.employeeProfile?.department].filter(Boolean).join(' · ')
+            : [emp.employeeProfile?.jobRole, emp.employeeProfile?.department, emp.email].filter(Boolean).join(' · '),
+          to: canDirectory
+            ? `/dashboard/hr/employees/${emp.uid}`
+            : (canCases ? `/dashboard/hr/cases/new` : '/dashboard/hr/employees'),
         }))
       : [];
 
@@ -172,7 +204,7 @@ export default function QuickSearchModal() {
       : [];
 
     return [...matchedPages, ...matchedEmployees, ...matchedCases, ...matchedPortals];
-  }, [query, pageEntries, portalEntries, employees, cases, canDirectory, canCases]);
+  }, [query, pageEntries, portalEntries, employees, cases, canDirectory, canBasicDirectory, isBasicOnly, canCases]);
 
   useEffect(() => {
     setActiveIndex(0);

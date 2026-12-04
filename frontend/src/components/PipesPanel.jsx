@@ -122,7 +122,7 @@ function PipesBoard({
 
   return (
     <div
-      className="inline-grid gap-0.5 p-2 rounded-xl border border-[#1a2540] bg-[#0b1220]"
+      className="cl-dark-surface inline-grid gap-0.5 p-2 rounded-xl border border-[#1a2540] bg-[#0b1220]"
       style={{ gridTemplateColumns: `repeat(${size}, ${cellSize}px)` }}
       role="grid"
       aria-label={`${size} by ${size} pipes board`}

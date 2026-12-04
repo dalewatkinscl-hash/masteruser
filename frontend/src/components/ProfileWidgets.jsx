@@ -482,15 +482,13 @@ export default function ProfileWidgets({ currentUserUid }) {
         </div>
       </WidgetShell>
 
-      {!user?.coachCapitalistBlocked ? (
+      {SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked ? (
         <WidgetShell
           title="Coach Capitalist"
           empty={
-            !SHOW_COACH_CAPITALIST
-              ? 'Down for maintenance — check back later.'
-              : !coachCapBoard.leaderboard.length
-                ? 'Play Coach Capitalist — progress syncs to your account.'
-                : null
+            !coachCapBoard.leaderboard.length
+              ? 'Play Coach Capitalist — progress syncs to your account.'
+              : null
           }
         >
           {SHOW_COACH_CAPITALIST ? (

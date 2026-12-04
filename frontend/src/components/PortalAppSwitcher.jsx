@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getAccessibleExternalPortals } from '../config/portals';
+import { getAccessibleExternalPortals, groupExternalPortalsByCategory } from '../config/portals';
 import { ExternalLinkIcon, GridAppsIcon, PortalCategoryIcon, SearchIcon } from './PortalIcons';
 
 export default function PortalAppSwitcher() {
@@ -54,6 +54,7 @@ export default function PortalAppSwitcher() {
         || p.category.toLowerCase().includes(q),
     )
     : portals;
+  const groupedVisible = groupExternalPortalsByCategory(visible);
 
   return (
     <div ref={containerRef} className="relative shrink-0">
@@ -105,27 +106,36 @@ export default function PortalAppSwitcher() {
             {visible.length === 0 ? (
               <p className="text-xs text-cl-muted text-center py-4">No matching portals.</p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {visible.map((portal) => (
-                  <a
-                    key={portal.key}
-                    href={portal.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setOpen(false)}
-                    className="group flex items-start gap-2.5 rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3 py-2.5 transition-colors min-w-0"
-                  >
-                    <span className="p-1.5 rounded-lg bg-cl-elevated border border-cl-border text-cl-accent shrink-0 mt-0.5">
-                      <PortalCategoryIcon iconKey={portal.iconKey} className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className="text-xs font-semibold text-cl-fg truncate">{portal.label}</p>
-                        <ExternalLinkIcon className="w-3 h-3 text-cl-muted group-hover:text-cl-fg shrink-0" />
-                      </div>
-                      <p className="text-[10px] text-cl-muted truncate mt-0.5">{portal.roleLabel}</p>
+              <div className="space-y-3.5">
+                {groupedVisible.map((group) => (
+                  <div key={group.category} className="space-y-2">
+                    <p className="px-1 text-[10px] font-mono uppercase tracking-[0.14em] text-cl-muted">
+                      {group.category}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {group.portals.map((portal) => (
+                        <a
+                          key={portal.key}
+                          href={portal.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setOpen(false)}
+                          className="group flex items-start gap-2.5 rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3 py-2.5 transition-colors min-w-0"
+                        >
+                          <span className="p-1.5 rounded-lg bg-cl-elevated border border-cl-border text-cl-accent shrink-0 mt-0.5">
+                            <PortalCategoryIcon iconKey={portal.iconKey} className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <p className="text-xs font-semibold text-cl-fg truncate">{portal.label}</p>
+                              <ExternalLinkIcon className="w-3 h-3 text-cl-muted group-hover:text-cl-fg shrink-0" />
+                            </div>
+                            <p className="text-[10px] text-cl-muted truncate mt-0.5">{portal.roleLabel}</p>
+                          </div>
+                        </a>
+                      ))}
                     </div>
-                  </a>
+                  </div>
                 ))}
               </div>
             )}

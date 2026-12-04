@@ -1,5 +1,5 @@
 /** People Cases hub access requires an explicit cases_app role (or master admin). Headcount/HR does not grant it. */
-import { canAccessHrDirectory } from './employeeProfile';
+import { canAccessHrDirectory, canViewBasicEmployeeDirectory } from './employeeProfile';
 import { canAccessBonusAdmin } from './featureAccess';
 import { canAccessAppraisals } from './appraisals';
 
@@ -44,9 +44,10 @@ export function canAccessHrCases(user) {
   return canManagePeopleCases(user);
 }
 
-/** In-app HR portal entry — directory, cases, appraisals, and/or bonus feature access. */
+/** In-app HR portal entry — directory (full or basic), cases, appraisals, and/or bonus feature access. */
 export function canAccessHrPortal(user) {
   return canAccessHrDirectory(user)
+    || canViewBasicEmployeeDirectory(user)
     || canAccessHrCases(user)
     || canAccessBonusAdmin(user)
     || canAccessAppraisals(user);

@@ -36,13 +36,16 @@
     <script>
       (function () {
         try {
-          var raw = String(localStorage.getItem('cl_employee_portal_theme_v2') || '').toLowerCase();
+          var cookieMatch = document.cookie.match(/(?:^|;\s*)cl_theme=([^;]+)/);
+          var cookieRaw = cookieMatch ? decodeURIComponent(cookieMatch[1]).toLowerCase() : '';
+          var raw = cookieRaw || String(localStorage.getItem('cl_employee_portal_theme_v2') || '').toLowerCase();
           var map = { corporate: 'light', nord: 'light', autumn: 'light', cupcake: 'light', business: 'dark', night: 'dark', forest: 'dark', sunset: 'dark', aqua: 'dark', aurora: 'dark' };
           var theme = map[raw] || raw;
           if (theme !== 'light' && theme !== 'dark' && theme !== 'kawaii') {
             theme = 'light';
           }
           document.documentElement.dataset.theme = theme;
+          document.documentElement.classList.toggle('dark', theme === 'dark');
           document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
         } catch (e) {}
       })();

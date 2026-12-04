@@ -9,9 +9,7 @@
 const FUN_GAMES_BASE = [
   { key: 'trivia', label: 'Daily Trivia' },
   { key: 'wordle', label: 'Daily Wordle' },
-  { key: 'nonogram', label: 'Daily Nonogram' },
   { key: 'sokoban', label: 'Daily Sokoban' },
-  { key: 'boggle', label: 'Daily Boggle' },
   { key: 'connections', label: 'Daily Connections' },
 ];
 
@@ -49,19 +47,15 @@ const STACK_WALK_GAME = { key: 'stackwalk', label: "O Dell's Amazon Run" };
 const PERMANENT_FUN_FROM = '2026-08-27';
 
 /** Hardcoded defaults — overridden by Firestore when present. */
-const DEFAULT_PERMANENT_GAME_KEYS = ['wordle', 'toolboxkick', 'wanted', 'boggle', 'connections'];
+const DEFAULT_PERMANENT_GAME_KEYS = ['wordle', 'toolboxkick', 'connections'];
 /** How many non-permanent (rotated) games appear each weekday by default. */
 const DEFAULT_ROTATED_DAILY_COUNT = 4;
 
 const FUN_GAMES = [
   ...FUN_GAMES_BASE,
   ENCLOSE_GAME,
-  LETTERBOX_GAME,
   PIPES_GAME,
   TOOLBOX_KICK_GAME,
-  WANTED_GAME,
-  STACK_WALK_GAME,
-  COUNTRY_HOLES_GAME,
   COACH_PARK_GAME,
 ];
 const FUN_GAME_ROSTER = FUN_GAMES;
@@ -95,33 +89,15 @@ function normalizeRotationSettings(raw = {}) {
   const rawPermanent = Array.isArray(raw.permanentGameKeys)
     ? raw.permanentGameKeys.map((k) => String(k || '').trim()).filter(Boolean)
     : null;
-  // Drop removed games (e.g. legacy coinflip) before validating.
+  // Drop removed games (e.g. legacy coinflip or paused titles) before validating.
   let permanentGameKeys = rawPermanent
     ? rawPermanent.filter((k) => allowed.has(k))
     : [...defaults.permanentGameKeys];
   // Unique, preserve order
   permanentGameKeys = [...new Set(permanentGameKeys)];
 
-  // Upgrade pre-stackwalk / coinflip-era defaults so Boggle + Connections stay permanent.
-  const oldDefault = permanentGameKeys.length === 3
-    && permanentGameKeys.includes('wordle')
-    && permanentGameKeys.includes('toolboxkick')
-    && permanentGameKeys.includes('wanted');
-  const droppedUnknown = Array.isArray(rawPermanent)
-    && rawPermanent.some((k) => !allowed.has(k));
-  const missingModernPermanents = !permanentGameKeys.includes('boggle')
-    || !permanentGameKeys.includes('connections');
-  if (oldDefault || (droppedUnknown && missingModernPermanents && permanentGameKeys.includes('wordle'))) {
-    permanentGameKeys = [...defaults.permanentGameKeys];
-  }
-
   let rotatedDailyCount = Number(raw.rotatedDailyCount);
   if (!Number.isFinite(rotatedDailyCount)) {
-    rotatedDailyCount = defaults.rotatedDailyCount;
-  }
-  // Coinflip-era admin saves used 5 rotated slots with a smaller permanent set.
-  // After healing permanents to the modern five, keep the default rotated count.
-  if (droppedUnknown && missingModernPermanents && rotatedDailyCount === 5) {
     rotatedDailyCount = defaults.rotatedDailyCount;
   }
   rotatedDailyCount = Math.max(0, Math.min(ALL_ROSTER_KEYS.length, Math.floor(rotatedDailyCount)));
@@ -187,12 +163,8 @@ function getRosterForDay(dayKey) {
   const key = String(dayKey || '');
   const roster = [...FUN_GAMES_BASE];
   if (key >= ENCLOSE_LIVE_FROM) roster.push(ENCLOSE_GAME);
-  if (key >= LETTERBOX_LIVE_FROM) roster.push(LETTERBOX_GAME);
   if (key >= PIPES_LIVE_FROM) roster.push(PIPES_GAME);
   if (key >= TOOLBOX_KICK_LIVE_FROM) roster.push(TOOLBOX_KICK_GAME);
-  if (key >= WANTED_LIVE_FROM) roster.push(WANTED_GAME);
-  if (key >= STACK_WALK_LIVE_FROM) roster.push(STACK_WALK_GAME);
-  if (key >= COUNTRY_HOLES_LIVE_FROM) roster.push(COUNTRY_HOLES_GAME);
   if (key >= COACH_PARK_LIVE_FROM) roster.push(COACH_PARK_GAME);
   return roster;
 }
@@ -279,9 +251,6 @@ function pickDailyGames(rosterKeys, ordinal, dailyCount) {
  */
 function alwaysOnGameKeys(dayKey, rosterKeys) {
   const keys = [];
-  if (dayKey >= COUNTRY_HOLES_LIVE_FROM && rosterKeys.includes('countryholes')) {
-    keys.push('countryholes');
-  }
   if (dayKey >= COACH_PARK_LIVE_FROM && rosterKeys.includes('coachpark')) {
     keys.push('coachpark');
   }

@@ -24,7 +24,6 @@ import {
   BriefcaseIcon,
   ChartIcon,
   ChatBubblesIcon,
-  ChevronDownIcon,
   ClipboardCheckIcon,
   CloseIcon,
   ExternalLinkIcon,
@@ -41,15 +40,13 @@ import {
   UserCircleIcon,
   UsersIcon,
 } from '../components/PortalIcons';
-import { getAccessibleExternalPortals } from '../config/portals';
-import { canAccessHrDirectory } from '../utils/employeeProfile';
+import { getAccessibleExternalPortals, groupExternalPortalsByCategory } from '../config/portals';
+import { canAccessHrDirectory, canViewBasicEmployeeDirectory } from '../utils/employeeProfile';
 import { canAccessAppraisals } from '../utils/appraisals';
 import { canAccessHrCases, canAccessHrPortal } from '../utils/peopleCasesAccess';
-import { canAccessBonusAdmin, canAccessFinanceReports } from '../utils/featureAccess';
+import { canAccessBonusAdmin, canAccessFinanceReports, canPromptBumpCard } from '../utils/featureAccess';
 import { canManagePortalAccess } from '../utils/portalAccess';
 import { writeStoredRolePreviewId } from '../utils/rolePreview';
-
-const OTHER_PORTALS_STORAGE_KEY = 'cl_sidebar_other_portals_open';
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() => {
@@ -83,19 +80,32 @@ function SidebarSection({ title, showLabels, children }) {
   );
 }
 
+function ExternalPortalLink({ portal, showLabels }) {
+  return (
+    <a
+      href={portal.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={portal.label}
+      aria-label={portal.label}
+      className="cl-nav-item group"
+    >
+      <PortalCategoryIcon iconKey={portal.iconKey} className="w-5 h-5 flex-shrink-0" />
+      {showLabels && (
+        <>
+          <span className="flex-1 truncate">{portal.label}</span>
+          <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+        </>
+      )}
+    </a>
+  );
+}
+
 function DashboardShell() {
   const isDesktop = useIsDesktop();
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
     return window.matchMedia('(min-width: 768px)').matches;
-  });
-  const [otherPortalsOpen, setOtherPortalsOpen] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return window.localStorage.getItem(OTHER_PORTALS_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
   });
 
   const { user, setUser } = useAuth();
@@ -107,7 +117,6 @@ function DashboardShell() {
     caseActions,
     canSeeSuggestionBadge,
     newSuggestionCount,
-    openMultiplayerLobbies,
     managedStaffSummary,
     hasManagedStaff,
     unansweredRollCallCount,
@@ -136,18 +145,6 @@ function DashboardShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isDesktop, sidebarOpen]);
 
-  const toggleOtherPortals = () => {
-    setOtherPortalsOpen((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(OTHER_PORTALS_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
-
   const handleSignOut = async () => {
     writeStoredRolePreviewId('');
     await fetch('/api/logoutPortalUser', { method: 'POST', credentials: 'include' }).catch(() => {});
@@ -163,13 +160,33 @@ function DashboardShell() {
 
   const isAdmin = canManagePortalAccess(user);
   const canDirectory = canAccessHrDirectory(user);
+  const canBasicDirectory = canViewBasicEmployeeDirectory(user);
   const canCases = canAccessHrCases(user);
   const canAppraisals = canAccessAppraisals(user);
   const canBonus = canAccessBonusAdmin(user);
+  const canBumpPrompt = canPromptBumpCard(user);
   const showHrSection = canAccessHrPortal(user);
   const showReports = canAccessFinanceReports(user);
 
   const externalPortals = useMemo(() => getAccessibleExternalPortals(user, t), [user, t]);
+  const {
+    peopleHrPortals,
+    trainingPortals,
+    operationsPortals,
+    fleetPortals,
+    otherCategoryPortals,
+  } = useMemo(() => {
+    const groups = groupExternalPortalsByCategory(externalPortals);
+    const known = new Set(['People & HR', 'Training & Development', 'Operations', 'Fleet & Safety']);
+    const find = (name) => groups.find((g) => g.category === name)?.portals || [];
+    return {
+      peopleHrPortals: find('People & HR'),
+      trainingPortals: find('Training & Development'),
+      operationsPortals: find('Operations'),
+      fleetPortals: find('Fleet & Safety'),
+      otherCategoryPortals: groups.filter((g) => !known.has(g.category)),
+    };
+  }, [externalPortals]);
   const firstName = (user?.fullName || user?.email || 'there').trim().split(/\s+/)[0];
   const showLabels = isDesktop ? sidebarOpen : true;
   const navClass = (active) => `cl-nav-item ${active ? 'cl-nav-item-active' : ''}`;
@@ -186,11 +203,14 @@ function DashboardShell() {
   const isEmergencyActive = pathname.startsWith('/dashboard/emergency-phone');
   const isFunActive = pathname.startsWith('/dashboard/fun') && !pathname.startsWith('/dashboard/fun-admin');
 
-  const isHrEmployeesActive = pathname.startsWith('/dashboard/hr/employees');
+  const isHrEmployeesActive =
+    pathname.startsWith('/dashboard/hr/employees')
+    || pathname.startsWith('/dashboard/hr/probation');
   const isHrCasesActive =
-    pathname.startsWith('/dashboard/hr/cases')
+    (pathname.startsWith('/dashboard/hr/cases') && !pathname.startsWith('/dashboard/hr/cases/bump-prompt'))
     || pathname.startsWith('/dashboard/hr/vehicle-accidents')
     || pathname.startsWith('/dashboard/hr/active-disciplinary-measures');
+  const isBumpPromptActive = pathname.startsWith('/dashboard/hr/cases/bump-prompt');
   const isHrPerformanceActive =
     pathname.startsWith('/dashboard/hr/appraisals')
     || pathname.startsWith('/dashboard/hr/bonus-deductions')
@@ -378,22 +398,31 @@ function DashboardShell() {
           >
             <GamepadIcon className="w-5 h-5 flex-shrink-0" />
             {showLabels && <span className="flex-1 text-left truncate">{t('nav.funArcade') || 'Fun & Arcade'}</span>}
-            {openMultiplayerLobbies > 0 && (
-              showLabels ? (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none">
-                  {openMultiplayerLobbies}
-                </span>
-              ) : (
-                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
-              )
-            )}
           </button>
         </div>
 
         {/* PEOPLE & HR */}
-        {showHrSection && (
+        {(showHrSection || peopleHrPortals.length > 0 || Boolean(user?.portalsAccess?.hr_app)) && (
           <SidebarSection title={t('nav.peopleHr') || 'People & HR'} showLabels={showLabels}>
-            {canDirectory && (
+            {Boolean(user?.portalsAccess?.hr_app) && (
+              <a
+                href="https://headcount.countrylion.co.uk/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="HR Dashboard"
+                aria-label="HR Dashboard"
+                className="cl-nav-item group"
+              >
+                <ChartIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && (
+                  <>
+                    <span className="flex-1 truncate">HR Dashboard</span>
+                    <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
+                  </>
+                )}
+              </a>
+            )}
+            {canBasicDirectory && (
               <button
                 type="button"
                 onClick={() => go('/dashboard/hr/employees')}
@@ -448,25 +477,74 @@ function DashboardShell() {
                 {showLabels && <span className="flex-1 text-left truncate">Roll Calls</span>}
               </button>
             )}
+
+            {peopleHrPortals.map((portal) => (
+              <ExternalPortalLink key={portal.key} portal={portal} showLabels={showLabels} />
+            ))}
           </SidebarSection>
         )}
 
-        {/* INSIGHTS & OPS */}
-        {showReports && (
-          <SidebarSection title={t('nav.insights') || 'Insights & Ops'} showLabels={showLabels}>
-            <button
-              type="button"
-              onClick={() => go('/dashboard/reports')}
-              className={navClass(isReportsActive)}
-              title={t('nav.reports')}
-              aria-label={t('nav.reports')}
-              aria-current={isReportsActive ? 'page' : undefined}
-            >
-              <ChartIcon className="w-5 h-5 flex-shrink-0" />
-              {showLabels && <span className="flex-1 text-left truncate">{t('nav.reports')}</span>}
-            </button>
+        {/* TRAINING & DEVELOPMENT */}
+        {trainingPortals.length > 0 && (
+          <SidebarSection title="Training & Development" showLabels={showLabels}>
+            {trainingPortals.map((portal) => (
+              <ExternalPortalLink key={portal.key} portal={portal} showLabels={showLabels} />
+            ))}
           </SidebarSection>
         )}
+
+        {/* OPERATIONS */}
+        {(showReports || operationsPortals.length > 0) && (
+          <SidebarSection title="Operations" showLabels={showLabels}>
+            {showReports && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/reports')}
+                className={navClass(isReportsActive)}
+                title={t('nav.reports')}
+                aria-label={t('nav.reports')}
+                aria-current={isReportsActive ? 'page' : undefined}
+              >
+                <ChartIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">{t('nav.reports')}</span>}
+              </button>
+            )}
+
+            {operationsPortals.map((portal) => (
+              <ExternalPortalLink key={portal.key} portal={portal} showLabels={showLabels} />
+            ))}
+          </SidebarSection>
+        )}
+
+        {/* FLEET & SAFETY */}
+        {(canBumpPrompt || fleetPortals.length > 0) && (
+          <SidebarSection title="Fleet & Safety" showLabels={showLabels}>
+            {canBumpPrompt && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/hr/cases/bump-prompt')}
+                className={navClass(isBumpPromptActive)}
+                title="Prompt Bump Card"
+                aria-label="Prompt Bump Card"
+                aria-current={isBumpPromptActive ? 'page' : undefined}
+              >
+                <BellIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Prompt Bump Card</span>}
+              </button>
+            )}
+            {fleetPortals.map((portal) => (
+              <ExternalPortalLink key={portal.key} portal={portal} showLabels={showLabels} />
+            ))}
+          </SidebarSection>
+        )}
+
+        {otherCategoryPortals.map((group) => (
+          <SidebarSection key={group.category} title={group.category} showLabels={showLabels}>
+            {group.portals.map((portal) => (
+              <ExternalPortalLink key={portal.key} portal={portal} showLabels={showLabels} />
+            ))}
+          </SidebarSection>
+        ))}
 
         {/* ADMIN */}
         {isAdmin && (
@@ -507,43 +585,6 @@ function DashboardShell() {
               {showLabels && <span className="flex-1 text-left truncate">Fun Admin</span>}
             </button>
           </SidebarSection>
-        )}
-
-        {/* COLLAPSIBLE OTHER PORTALS */}
-        {externalPortals.length > 0 && (
-          <div className="pt-2 border-t border-cl-border space-y-1">
-            {showLabels ? (
-              <button
-                type="button"
-                onClick={toggleOtherPortals}
-                aria-expanded={otherPortalsOpen}
-                className="w-full flex items-center justify-between px-3 py-1.5 text-[10px] font-mono uppercase tracking-[0.16em] text-cl-muted hover:text-cl-fg transition-colors"
-              >
-                <span>{t('nav.otherPortals') || 'Other Portals'} ({externalPortals.length})</span>
-                <ChevronDownIcon className={`w-3.5 h-3.5 transition-transform ${otherPortalsOpen ? 'rotate-180' : ''}`} />
-              </button>
-            ) : null}
-
-            {(showLabels ? otherPortalsOpen : true) && externalPortals.map((portal) => (
-              <a
-                key={portal.href}
-                href={portal.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`${portal.label} (opens in new tab)`}
-                aria-label={portal.label}
-                className="cl-nav-item group"
-              >
-                <PortalCategoryIcon iconKey={portal.iconKey} className="w-5 h-5 flex-shrink-0" />
-                {showLabels && (
-                  <>
-                    <span className="flex-1 truncate">{portal.label}</span>
-                    <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted opacity-60 group-hover:opacity-100 shrink-0" />
-                  </>
-                )}
-              </a>
-            ))}
-          </div>
         )}
       </nav>
 

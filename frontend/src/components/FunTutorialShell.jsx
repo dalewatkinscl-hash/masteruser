@@ -100,7 +100,7 @@ export default function FunTutorialShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`fun-tutorial-shell relative w-full max-w-md rounded-2xl border ${theme.border} ${theme.panelBg || 'bg-[#0a121c]'} shadow-2xl overflow-hidden`}
+        className={`fun-tutorial-shell cl-dark-surface relative w-full max-w-md rounded-2xl border ${theme.border} ${theme.panelBg || 'bg-[#0a121c]'} shadow-2xl overflow-hidden`}
       >
         <div className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b ${theme.glow} to-transparent pointer-events-none`} />
 

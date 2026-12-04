@@ -1440,7 +1440,7 @@ function CoachParkPlay({
     <div className="space-y-3">
       <CoachParkTutorialModal open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
       {/* Single screen-fitting game window: map canvas + embedded top HUD + embedded cockpit controls */}
-      <div className="relative w-full overflow-hidden rounded-2xl border border-[#243352] bg-[#090e17] shadow-[0_12px_40px_rgba(0,0,0,0.45)] h-[min(78dvh,600px)] min-h-[430px] select-none">
+      <div className="cl-dark-surface relative w-full overflow-hidden rounded-2xl border border-[#243352] bg-[#090e17] shadow-[0_12px_40px_rgba(0,0,0,0.45)] h-[min(78dvh,600px)] min-h-[430px] select-none">
         <CoachParkCanvas map={map} simState={sim} showGuides={showGuides} />
 
         {/* Embedded Top HUD */}

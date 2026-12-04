@@ -198,6 +198,11 @@
   color: #e2e8f0;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
+
+html:not([data-theme='dark']) .gui-btn--line:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: var(--cl-foreground);
+  text-shadow: none;
+}
 .gui-btn--line.gui-btn--blue { --gui-btn-bg: url('/game-ui/PNG/Blue/Default/button_rectangle_line.png'); }
 .gui-btn--line.gui-btn--green { --gui-btn-bg: url('/game-ui/PNG/Green/Default/button_rectangle_line.png'); }
 .gui-btn--line.gui-btn--red { --gui-btn-bg: url('/game-ui/PNG/Red/Default/button_rectangle_line.png'); }

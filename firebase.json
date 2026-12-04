@@ -1,6 +1,19 @@
 {
   "functions": {
-    "source": "functions"
+    "source": "functions",
+    "ignore": [
+      "node_modules",
+      ".git",
+      "firebase-debug.log",
+      "firebase-debug.*.log",
+      "scripts/**",
+      "tmp/**",
+      "sp_unzip/**",
+      "_test*",
+      "_inspect*",
+      "*.zip",
+      "*.docx"
+    ]
   },
   "hosting": {
     "public": "frontend/dist",
@@ -1047,6 +1060,16 @@
       {
         "source": "/api/createDragRaceChallenge",
         "function": "createDragRaceChallenge",
+        "region": "europe-west2"
+      },
+      {
+        "source": "/api/probation/**",
+        "function": "probationApi",
+        "region": "europe-west2"
+      },
+      {
+        "source": "/api/getHrDashboardSummary",
+        "function": "getHrDashboardSummary",
         "region": "europe-west2"
       },
       {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import EmployeeProfileCard from '../components/EmployeeProfileCard';
 import EmployeeDisciplinaryPanel from '../components/EmployeeDisciplinaryPanel';
@@ -8,6 +8,7 @@ import MergeEmployeeCard from '../components/MergeEmployeeCard';
 import YearsOfServiceBadge from '../components/YearsOfServiceBadge';
 import PortalAccessFields from '../components/PortalAccessFields';
 import { canViewAllEmployeeProfiles, readJsonResponse } from '../utils/employeeProfile';
+import { fetchEmployeeProbation, formatUkDate, probationDocumentUrl } from '../utils/probation';
 import { SHOW_CASES_PORTAL, SHOW_HR_RECORDS } from '../utils/featureFlags';
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
 import {
@@ -178,6 +179,7 @@ export default function EmployeeDetail() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [profileMeta, setProfileMeta] = useState(null);
+  const [probationRecord, setProbationRecord] = useState(null);
   const [allEmployees, setAllEmployees] = useState([]);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [resetPassword, setResetPassword] = useState(DEFAULT_TEMP_PASSWORD);
@@ -280,6 +282,9 @@ export default function EmployeeDetail() {
 
         setProfileMeta(data.profile);
         setAccountForm(portalAccessFromUser(data.profile));
+        fetchEmployeeProbation(uid)
+          .then((p) => setProbationRecord(p?.record || null))
+          .catch(() => setProbationRecord(null));
       } catch (err) {
         setError(err.message || 'Failed to load employee.');
       } finally {
@@ -681,7 +686,75 @@ export default function EmployeeDetail() {
         ) : (
           <div className="px-4 sm:px-8 py-6 space-y-4">
             {/* Keep profile card mounted across overview/performance so edits persist. */}
-            <div className={['overview', 'performance'].includes(activeTab) ? 'block' : 'hidden'}>
+            <div className={['overview', 'performance'].includes(activeTab) ? 'block space-y-4' : 'hidden'}>
+              {probationRecord && (
+                <div className="cl-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-cl-muted">Probation</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          probationRecord.status === 'passed'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                            : probationRecord.status === 'failed'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                              : probationRecord.status === 'extended'
+                                ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                                : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35'
+                        }`}
+                      >
+                        {probationRecord.status.replace(/_/g, ' ').toUpperCase()}
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-cl-fg">
+                      {probationRecord.midProbationDueDate && (
+                        <>
+                          3-Month Check-In:{' '}
+                          <strong>
+                            {probationRecord.midProbation?.status === 'completed'
+                              ? `${formatUkDate(probationRecord.midProbation.completedDate)} (Done)`
+                              : probationRecord.midProbation?.status === 'scheduled' && probationRecord.midProbation.date
+                                ? `${formatUkDate(probationRecord.midProbation.date)} (Scheduled)`
+                                : formatUkDate(probationRecord.midProbationDueDate)}
+                          </strong>
+                          {' · '}
+                        </>
+                      )}
+                      Final review due: <strong>{formatUkDate(probationRecord.reviewDueDate)}</strong> · Ends:{' '}
+                      <strong>{formatUkDate(probationRecord.probationEndDate)}</strong>
+                      {probationRecord.meeting?.date
+                        ? ` · Meeting: ${formatUkDate(probationRecord.meeting.date)} ${probationRecord.meeting.time || ''}`
+                        : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {probationRecord.documents?.[0] && (
+                      <>
+                        <a
+                          href={probationDocumentUrl(uid, probationRecord.documents[0].id, 'html')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3 py-1.5 text-xs font-medium text-cl-fg"
+                        >
+                          Latest Letter
+                        </a>
+                        <a
+                          href={probationDocumentUrl(uid, probationRecord.documents[0].id, 'docx')}
+                          className="rounded-lg border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3 py-1.5 text-xs font-medium text-cl-fg"
+                        >
+                          .docx
+                        </a>
+                      </>
+                    )}
+                    <Link
+                      to={`/dashboard/hr/probation?employee=${encodeURIComponent(uid)}`}
+                      className="cl-keep-white rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white"
+                    >
+                      Manage Probation →
+                    </Link>
+                  </div>
+                </div>
+              )}
               <EmployeeProfileCard
                 uid={uid}
                 embedded

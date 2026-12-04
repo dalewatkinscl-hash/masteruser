@@ -3,7 +3,12 @@
  * Stored on users/{uid}.featureAccess as { [featureKey]: true }.
  */
 
-const KNOWN_FEATURE_KEYS = Object.freeze(['bonus_deductions', 'finance_reports']);
+const KNOWN_FEATURE_KEYS = Object.freeze([
+  'bonus_deductions',
+  'finance_reports',
+  'basic_employee_directory',
+  'prompt_bump_card',
+]);
 
 function sanitizeFeatureAccess(featureAccess) {
   if (!featureAccess || typeof featureAccess !== 'object' || Array.isArray(featureAccess)) {
@@ -26,9 +31,25 @@ function canAccessFinanceReports(profile) {
   return hasFeatureAccess(profile, 'finance_reports');
 }
 
+function canPromptBumpCardFeature(profile) {
+  return hasFeatureAccess(profile, 'prompt_bump_card');
+}
+
+function canViewBasicEmployeeDirectory(profile, getEffectivePortalRole) {
+  if (hasFeatureAccess(profile, 'basic_employee_directory')) return true;
+  if (typeof getEffectivePortalRole === 'function') {
+    const hrRole = getEffectivePortalRole(profile, 'hr_app');
+    return hrRole === 'manager' || hrRole === 'admin';
+  }
+  const hrRole = profile?.portalsAccess?.hr_app;
+  return hrRole === 'manager' || hrRole === 'admin';
+}
+
 module.exports = {
   KNOWN_FEATURE_KEYS,
   sanitizeFeatureAccess,
   hasFeatureAccess,
   canAccessFinanceReports,
+  canPromptBumpCardFeature,
+  canViewBasicEmployeeDirectory,
 };

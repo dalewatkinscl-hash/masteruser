@@ -2085,12 +2085,12 @@ function CoachCapitalistPanelLive({ sandbox = false, isAdmin = false, weekendByp
     }
   };
 
-  // Poll leaderboard: every 8s while viewing the leaderboard tab, or every 25s in the background for Rival Tracker
+  // Poll leaderboard: every 30s while viewing the leaderboard tab, or every 90s in the background (paused when tab is hidden)
   useEffect(() => {
     if (sandbox || !cloudReady) return undefined;
     let cancelled = false;
     const fetchBoard = () => {
-      if (cancelled) return;
+      if (cancelled || document.visibilityState !== 'visible') return;
       loadLeaderboard(true);
     };
     if (tab === 'leaderboard') {
@@ -2098,7 +2098,7 @@ function CoachCapitalistPanelLive({ sandbox = false, isAdmin = false, weekendByp
     } else {
       loadLeaderboard(true);
     }
-    const intervalMs = tab === 'leaderboard' ? 8_000 : 25_000;
+    const intervalMs = tab === 'leaderboard' ? 30_000 : 90_000;
     const timer = window.setInterval(fetchBoard, intervalMs);
     return () => {
       cancelled = true;
@@ -2106,10 +2106,11 @@ function CoachCapitalistPanelLive({ sandbox = false, isAdmin = false, weekendByp
     };
   }, [sandbox, cloudReady, tab]);
 
-  // Poll syndicate contract state every 4s while the syndicate tab is active (or every 20s in background)
+  // Poll syndicate contract state every 15s while the syndicate tab is active (or every 90s in background; paused when tab is hidden)
   useEffect(() => {
     if (sandbox || !cloudReady) return undefined;
     const fetchSyndicateLive = async () => {
+      if (document.visibilityState !== 'visible') return;
       try {
         const res = await fetch('/api/getCoachCapitalistConfig', { credentials: 'include' });
         const data = (await readJsonResponse(res)) || {};
@@ -2128,7 +2129,7 @@ function CoachCapitalistPanelLive({ sandbox = false, isAdmin = false, weekendByp
         /* ignore polling errors */
       }
     };
-    const pollInterval = tab === 'syndicate' ? 4000 : 25000;
+    const pollInterval = tab === 'syndicate' ? 15_000 : 90_000;
     const timer = window.setInterval(fetchSyndicateLive, pollInterval);
     return () => window.clearInterval(timer);
   }, [sandbox, cloudReady, tab]);
@@ -2154,8 +2155,9 @@ function CoachCapitalistPanelLive({ sandbox = false, isAdmin = false, weekendByp
   useEffect(() => {
     if (sandbox || !cloudReady) return undefined;
     loadTrafficOffice(tab !== 'traffic');
-    const intervalMs = tab === 'traffic' ? 10_000 : 45_000;
+    const intervalMs = tab === 'traffic' ? 30_000 : 120_000;
     const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       loadTrafficOffice(true);
     }, intervalMs);
     return () => window.clearInterval(timer);

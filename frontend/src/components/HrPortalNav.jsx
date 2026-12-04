@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { canAccessHrDirectory } from '../utils/employeeProfile';
+import { canAccessHrDirectory, canViewBasicEmployeeDirectory } from '../utils/employeeProfile';
 import { canAccessAppraisals } from '../utils/appraisals';
 import { canAccessHrCases, canAccessHrPortal } from '../utils/peopleCasesAccess';
 import { canAccessBonusAdmin } from '../utils/featureAccess';
@@ -13,6 +13,7 @@ export default function HrPortalNav() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const canDirectory = canAccessHrDirectory(user);
+  const canBasicDirectory = canViewBasicEmployeeDirectory(user);
   const canAppraisals = canAccessAppraisals(user);
   const canCases = canAccessHrCases(user);
   const canBonus = canAccessBonusAdmin(user);
@@ -21,10 +22,10 @@ export default function HrPortalNav() {
   let groupLabel = '';
   let items = [];
 
-  if (pathname.startsWith('/dashboard/hr/employees')) {
+  if (pathname.startsWith('/dashboard/hr/employees') || pathname.startsWith('/dashboard/hr/probation')) {
     groupLabel = 'Employees sections';
     items = [
-      canDirectory && {
+      canBasicDirectory && {
         id: 'employees',
         label: 'Directory',
         to: '/dashboard/hr/employees',
@@ -35,6 +36,12 @@ export default function HrPortalNav() {
             && !pathname.includes('/milestones')
             && !pathname.includes('/duplicates')
           ),
+      },
+      (canDirectory || canCases) && {
+        id: 'probation',
+        label: 'Probation',
+        to: '/dashboard/hr/probation',
+        active: pathname.startsWith('/dashboard/hr/probation'),
       },
       canDirectory && {
         id: 'milestones',
@@ -136,7 +143,7 @@ export function HrPortalLanding() {
   if (!canAccessHrPortal(user)) {
     return <Navigate to="/dashboard/home" replace />;
   }
-  if (canAccessHrDirectory(user)) {
+  if (canViewBasicEmployeeDirectory(user)) {
     return <Navigate to="/dashboard/hr/employees" replace />;
   }
   if (canAccessHrCases(user)) {

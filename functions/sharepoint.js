@@ -6,6 +6,7 @@ const DOCUMENT_LIBRARY_NAME = 'Employee Files';
 const ACTIVE_EMPLOYEES_ROOT = 'Current Employees';
 const INACTIVE_EMPLOYEES_ROOT = 'Previous Employees';
 const DISCIPLINARY_FOLDER_NAME = 'Disciplinaries & Grievances';
+const PROBATION_FOLDER_NAME = 'Probation';
 /** Master case document templates live here in the Employee Files library. */
 const TEMPLATES_FOLDER_NAME = 'HR Form Templates/Disciplinaries';
 
@@ -656,6 +657,41 @@ async function uploadDisciplinaryDocument(config, options) {
   };
 }
 
+async function uploadProbationDocument(config, options) {
+  const {
+    fullName,
+    isActive,
+    sharePointFolderName,
+    employeeRoot,
+    fileName,
+    fileBuffer,
+    mimeType,
+  } = options;
+
+  const driveId = await getDocumentLibraryDriveId(config);
+  const resolvedRoot = employeeRoot || buildEmployeeRootName(isActive);
+  const employeeFolder = sharePointFolderName || buildEmployeeFolderName(fullName);
+  const folderPath = `${resolvedRoot}/${employeeFolder}/${PROBATION_FOLDER_NAME}`;
+  await ensureFolderPath(config, driveId, folderPath);
+
+  const uploaded = await uploadFileToFolder(
+    config,
+    driveId,
+    folderPath,
+    fileName,
+    fileBuffer,
+    mimeType,
+  );
+
+  return {
+    folderPath,
+    fileName: sanitizeFileName(fileName),
+    sharePointItemId: uploaded.id,
+    sharePointWebUrl: uploaded.webUrl,
+    sharePointDriveId: driveId,
+  };
+}
+
 function isSharePointConfigured(config) {
   return Boolean(config?.tenantId && config?.clientId && config?.clientSecret);
 }
@@ -1012,6 +1048,7 @@ async function uploadCaseTemplateMaster(config, template, fileBuffer, options = 
 module.exports = {
   ACTIVE_EMPLOYEES_ROOT,
   DISCIPLINARY_FOLDER_NAME,
+  PROBATION_FOLDER_NAME,
   TEMPLATES_FOLDER_NAME,
   DOCUMENT_LIBRARY_NAME,
   INACTIVE_EMPLOYEES_ROOT,
@@ -1037,6 +1074,7 @@ module.exports = {
   resolveEmployeeSharePointPaths,
   suggestEmployeeFolders,
   uploadDisciplinaryDocument,
+  uploadProbationDocument,
   validateEmployeeFolder,
   downloadDriveItemContent,
 };

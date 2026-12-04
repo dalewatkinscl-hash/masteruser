@@ -393,7 +393,7 @@ export default function ConnectionsPanel({
                       onClick={() => toggleWord(word)}
                       className={`rounded-xl border px-2 py-3 text-sm font-semibold uppercase tracking-wide transition-colors ${
                         isOn
-                          ? 'bg-indigo-500 border-indigo-300 text-white'
+                          ? 'cl-keep-white bg-indigo-500 border-indigo-300 text-white'
                           : 'bg-[#060e1a] border-[#1a2540] text-slate-100 hover:border-indigo-400/40'
                       }`}
                     >

@@ -16,7 +16,6 @@ export default function MobileBottomNav({ onOpenMenu }) {
     caseActions,
     canSeeSuggestionBadge,
     newSuggestionCount,
-    openMultiplayerLobbies,
     unansweredRollCallCount,
   } = usePortalShell();
 
@@ -51,7 +50,7 @@ export default function MobileBottomNav({ onOpenMenu }) {
       to: '/dashboard/fun/daily',
       active: pathname.startsWith('/dashboard/fun'),
       icon: GamepadIcon,
-      dot: openMultiplayerLobbies > 0 ? 'bg-amber-400' : '',
+      dot: '',
     },
   ];
 

@@ -61,6 +61,7 @@ const FunAdmin = lazyPage(() => import('./pages/FunAdmin'));
 const RollCallLists = lazyPage(() => import('./pages/RollCallLists'));
 const RollCallListDetail = lazyPage(() => import('./pages/RollCallListDetail'));
 const Appraisals = lazyPage(() => import('./pages/Appraisals'));
+const ProbationDashboard = lazyPage(() => import('./pages/ProbationDashboard'));
 const Reports = lazyPage(() => import('./pages/Reports'));
 const CoachManagerReplica = lazyPage(() => import('./components/CoachManagerReplica'));
 
@@ -155,7 +156,7 @@ export default function App() {
                     <Route
                       path="employees"
                       element={(
-                        <ProtectedRoute requireEmployeeDirectory>
+                        <ProtectedRoute requireBasicEmployeeDirectory>
                           <LazyPage><EmployeesDirectory /></LazyPage>
                         </ProtectedRoute>
                       )}
@@ -217,6 +218,10 @@ export default function App() {
                       )}
                     />
                     <Route
+                      path="probation"
+                      element={<LazyPage><ProbationDashboard /></LazyPage>}
+                    />
+                    <Route
                       path="active-disciplinary-measures"
                       element={(
                         <ProtectedRoute requireCasesManager>
@@ -275,7 +280,7 @@ export default function App() {
                     <Route
                       path="cases/bump-prompt"
                       element={(
-                        <ProtectedRoute requireCasesManager>
+                        <ProtectedRoute requireBumpPrompt>
                           <LazyPage><BumpPromptPage /></LazyPage>
                         </ProtectedRoute>
                       )}

@@ -2761,7 +2761,7 @@ function RpgPopup({ popup }) {
       aria-live="polite"
     >
       <div
-        className={`gui-panel text-center ${
+        className={`gui-panel gui-panel--dark cl-dark-surface text-center ${
           epic
             ? 'px-6 py-4 animate-[tkPopEpic_1.7s_ease-out_forwards]'
             : 'px-5 py-3 animate-[tkPop_1.15s_ease-out_forwards]'
@@ -2781,14 +2781,14 @@ function RpgPopup({ popup }) {
           }`}
           style={{
             color: popup.color,
-            textShadow: popup.gold ? `0 0 16px ${popup.glow}` : '0 1px 0 rgba(0,0,0,0.35)',
+            textShadow: popup.gold ? `0 0 16px ${popup.glow}` : '0 1px 0 rgba(0,0,0,0.5)',
           }}
         >
           {popup.label}
         </p>
         <p
           className={`gui-font-narrow font-semibold mt-0.5 ${epic ? 'text-base sm:text-lg' : 'text-sm'}`}
-          style={{ color: popup.gold ? '#854d0e' : '#334155' }}
+          style={{ color: popup.gold ? '#fde68a' : '#e2e8f0' }}
         >
           {popup.sub}
         </p>
@@ -5240,7 +5240,7 @@ function ToolboxKickGame({
 
       <div
         ref={stageRef}
-        className="relative w-full overflow-hidden border-y border-[#1a2540] bg-[#0b1220] sm:rounded-none rounded-none [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:min-h-screen [&:fullscreen]:w-screen"
+        className="cl-dark-surface relative w-full overflow-hidden border-y border-[#1a2540] bg-[#0b1220] sm:rounded-none rounded-none [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:min-h-screen [&:fullscreen]:w-screen"
       >
         <RpgPopup popup={popup} />
         {hud.phase === PHASE.READY && fortuneUi?.mode ? (
@@ -5767,9 +5767,9 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
 
       <div className={`rounded-xl border px-4 py-3.5 space-y-2.5 ${
         christmasMode
-          ? 'border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 via-[#071822] to-red-950/50'
+          ? 'cl-dark-surface border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 via-[#071822] to-red-950/50'
           : halloweenMode
-            ? 'border-orange-500/50 bg-gradient-to-r from-purple-950/60 via-[#120722] to-orange-950/40'
+            ? 'cl-dark-surface border-orange-500/50 bg-gradient-to-r from-purple-950/60 via-[#120722] to-orange-950/40'
             : 'border-purple-500/30 bg-purple-500/5'
       }`}
       >
@@ -6315,14 +6315,14 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
       />
 
       {isChristmasDaily ? (
-        <div className="rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 via-[#071822] to-red-950/50 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-emerald-950/30">
+        <div className="cl-dark-surface rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 via-[#071822] to-red-950/50 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-emerald-950/30">
           <span className="text-xs font-semibold text-emerald-200 flex items-center gap-2">
             <span>🎄 Miracle on Lion Way · Christmas Special Active</span>
           </span>
           <span className="text-[11px] uppercase tracking-wider text-amber-300/90 font-mono">Festive event</span>
         </div>
       ) : isHalloweenDaily ? (
-        <div className="rounded-xl border border-orange-500/50 bg-gradient-to-r from-purple-950/60 via-[#120722] to-orange-950/40 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-orange-950/30">
+        <div className="cl-dark-surface rounded-xl border border-orange-500/50 bg-gradient-to-r from-purple-950/60 via-[#120722] to-orange-950/40 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-orange-950/30">
           <span className="text-xs font-semibold text-orange-200 flex items-center gap-2">
             <span>🎃 Nightmare on Lion Way · Halloween Special Active</span>
           </span>

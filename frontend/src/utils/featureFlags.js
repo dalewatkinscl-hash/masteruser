@@ -3,8 +3,11 @@
  */
 export const SHOW_HR_RECORDS = false;
 
-/** Coach Capitalist Profile game — false shows “down for maintenance”. Fun Admin sandbox still works. */
-export const SHOW_COACH_CAPITALIST = true;
+/** Coach Capitalist Profile game — false hides Coach Capitalist from the live Fun Hub. Fun Admin sandbox still works. */
+export const SHOW_COACH_CAPITALIST = false;
+
+/** Country Holes — false hides the standalone tab and daily listing. Fun Admin sandbox still works. */
+export const SHOW_COUNTRY_HOLES = false;
 
 /** Coach Depot Profile game — false shows “down for maintenance”. Fun Admin sandbox still works. */
 export const SHOW_COACH_DEPOT = false;

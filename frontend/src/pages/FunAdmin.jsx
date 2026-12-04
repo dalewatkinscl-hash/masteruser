@@ -507,7 +507,7 @@ function RotationSettingsPanel() {
         </p>
         <p className="text-xs text-slate-500">
           Rotation started {ROTATION_START_DAY_KEY}. Staged live-from dates still apply
-          (Enclose {ENCLOSE_LIVE_FROM}, Letter Box {LETTERBOX_LIVE_FROM}, Pipes {PIPES_LIVE_FROM},
+          (Enclose {ENCLOSE_LIVE_FROM}, Pipes {PIPES_LIVE_FROM},
           Toolbox {TOOLBOX_KICK_LIVE_FROM}).
         </p>
       </div>

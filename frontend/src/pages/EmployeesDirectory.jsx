@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import RollCallModal from '../components/RollCallModal';
-import { canViewAllEmployeeProfiles, phoneHref, readJsonResponse } from '../utils/employeeProfile';
+import {
+  canViewBasicEmployeeDirectory,
+  isBasicEmployeeDirectoryOnly,
+  phoneHref,
+  readJsonResponse,
+} from '../utils/employeeProfile';
 import {
   DEFAULT_VISIBLE_COLUMN_IDS,
   GROUP_BY_OPTIONS,
@@ -264,16 +269,25 @@ function StatusBadge({ employee }) {
   );
 }
 
-function EmployeeCell({ employee, columnId }) {
+const BASIC_DIRECTORY_COLUMN_IDS = ['name', 'jobRole', 'department'];
+const BASIC_GROUP_BY_OPTIONS = [
+  { value: '', label: 'No grouping' },
+  { value: 'department', label: 'Department' },
+  { value: 'jobRole', label: 'Job title' },
+];
+
+function EmployeeCell({ employee, columnId, isBasicOnly = false }) {
   if (columnId === 'name') {
     return (
       <div className="flex items-center gap-3 min-w-[12rem]">
         <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-primary-content text-sm font-semibold flex-shrink-0">
-          {(employee.fullName || employee.email || '?')[0].toUpperCase()}
+          {(employee.fullName || (!isBasicOnly && employee.email) || '?')[0].toUpperCase()}
         </div>
         <div>
           <p className="text-sm font-medium text-white">{employee.fullName || '—'}</p>
-          <p className="text-xs text-slate-500">{employee.email || 'No work email'}</p>
+          {!isBasicOnly && (
+            <p className="text-xs text-slate-500">{employee.email || 'No work email'}</p>
+          )}
         </div>
       </div>
     );
@@ -305,26 +319,32 @@ function EmployeeCell({ employee, columnId }) {
   );
 }
 
-function EmployeeMobileCard({ employee, selected, onToggleSelect, onManage }) {
+function EmployeeMobileCard({ employee, selected, onToggleSelect, onManage, isBasicOnly = false }) {
   return (
     <div className={`rounded-xl border border-[#1a2540] p-4 space-y-3 ${selected ? 'bg-indigo-500/5 border-indigo-500/30' : 'bg-[#0b1220]'}`}>
       <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={() => onToggleSelect(employee.uid)}
-          aria-label={`Select ${employee.fullName || 'employee'}`}
-          className="mt-1 w-5 h-5 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
-        />
+        {!isBasicOnly && (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect(employee.uid)}
+            aria-label={`Select ${employee.fullName || 'employee'}`}
+            className="mt-1 w-5 h-5 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
+          />
+        )}
         <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-primary-content text-sm font-semibold flex-shrink-0">
-          {(employee.fullName || employee.email || '?')[0].toUpperCase()}
+          {(employee.fullName || (!isBasicOnly && employee.email) || '?')[0].toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-white break-words">{employee.fullName || '—'}</p>
-          <p className="text-xs text-slate-500 break-all mt-0.5">{employee.email || 'No work email'}</p>
-          <div className="mt-2">
-            <StatusBadge employee={employee} />
-          </div>
+          {!isBasicOnly && (
+            <>
+              <p className="text-xs text-slate-500 break-all mt-0.5">{employee.email || 'No work email'}</p>
+              <div className="mt-2">
+                <StatusBadge employee={employee} />
+              </div>
+            </>
+          )}
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 pt-1">
@@ -334,14 +354,16 @@ function EmployeeMobileCard({ employee, selected, onToggleSelect, onManage }) {
             employee.employeeProfile?.department,
           ].filter(Boolean).join(' · ') || '—'}
         </p>
-        <button
-          type="button"
-          onClick={() => onManage(employee.uid)}
-          className="inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-lg text-indigo-300 hover:text-indigo-200 text-sm font-medium"
-        >
-          Manage
-          <ChevronRightIcon className="w-4 h-4" />
-        </button>
+        {!isBasicOnly && (
+          <button
+            type="button"
+            onClick={() => onManage(employee.uid)}
+            className="inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-lg text-indigo-300 hover:text-indigo-200 text-sm font-medium"
+          >
+            Manage
+            <ChevronRightIcon className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -353,33 +375,38 @@ function EmployeeRow({
   onToggleSelect,
   onManage,
   visibleColumns,
+  isBasicOnly = false,
 }) {
   return (
     <tr className={`hover:bg-[#0b1220] transition-colors ${selected ? 'bg-indigo-500/5' : ''}`}>
-      <td className="px-4 py-4">
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={() => onToggleSelect(employee.uid)}
-          aria-label={`Select ${employee.fullName || 'employee'}`}
-          className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
-        />
-      </td>
+      {!isBasicOnly && (
+        <td className="px-4 py-4">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect(employee.uid)}
+            aria-label={`Select ${employee.fullName || 'employee'}`}
+            className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
+          />
+        </td>
+      )}
       {visibleColumns.map((column) => (
         <td key={column.id} className="px-4 py-4">
-          <EmployeeCell employee={employee} columnId={column.id} />
+          <EmployeeCell employee={employee} columnId={column.id} isBasicOnly={isBasicOnly} />
         </td>
       ))}
-      <td className="px-4 py-4 text-right">
-        <button
-          type="button"
-          onClick={() => onManage(employee.uid)}
-          className="inline-flex items-center gap-1 min-h-11 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors"
-        >
-          Manage
-          <ChevronRightIcon className="w-4 h-4" />
-        </button>
-      </td>
+      {!isBasicOnly && (
+        <td className="px-4 py-4 text-right">
+          <button
+            type="button"
+            onClick={() => onManage(employee.uid)}
+            className="inline-flex items-center gap-1 min-h-11 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition-colors"
+          >
+            Manage
+            <ChevronRightIcon className="w-4 h-4" />
+          </button>
+        </td>
+      )}
     </tr>
   );
 }
@@ -388,13 +415,17 @@ export default function EmployeesDirectory() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isAdmin = canManagePortalAccess(user);
+  const canBasicDirectory = canViewBasicEmployeeDirectory(user);
+  const isBasicOnly = isBasicEmployeeDirectoryOnly(user);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [sortColumn, setSortColumn] = useState('name');
   const [sortDirection, setSortDirection] = useState('asc');
-  const [columnFilters, setColumnFilters] = useState(() => createDefaultColumnFilters());
+  const [columnFilters, setColumnFilters] = useState(() => (
+    isBasicOnly ? createEmptyColumnFilters() : createDefaultColumnFilters()
+  ));
   const [groupBy, setGroupBy] = useState('');
   const [selectedUids, setSelectedUids] = useState(() => new Set());
   const [showRollCallModal, setShowRollCallModal] = useState(false);
@@ -402,16 +433,22 @@ export default function EmployeesDirectory() {
   const [openFilterColumn, setOpenFilterColumn] = useState(null);
   const [visibleColumnIds, setVisibleColumnIds] = useState(() => loadVisibleColumns());
 
+  const activeColumnIds = isBasicOnly ? BASIC_DIRECTORY_COLUMN_IDS : visibleColumnIds;
   const visibleColumns = useMemo(
-    () => getVisibleTableColumns(visibleColumnIds),
-    [visibleColumnIds],
+    () => getVisibleTableColumns(activeColumnIds),
+    [activeColumnIds],
   );
+  const groupByOptions = isBasicOnly ? BASIC_GROUP_BY_OPTIONS : GROUP_BY_OPTIONS;
 
-  // Checkbox + visible data columns + Actions
-  const colSpan = 2 + visibleColumns.length;
+  // Checkbox + visible data columns + Actions (or just visible columns for basic view)
+  const colSpan = visibleColumns.length + (isBasicOnly ? 0 : 2);
 
   useEffect(() => {
-    if (!canViewAllEmployeeProfiles(user)) return;
+    setColumnFilters(isBasicOnly ? createEmptyColumnFilters() : createDefaultColumnFilters());
+  }, [isBasicOnly]);
+
+  useEffect(() => {
+    if (!canBasicDirectory) return;
 
     const loadEmployees = async () => {
       try {
@@ -429,11 +466,12 @@ export default function EmployeesDirectory() {
     };
 
     loadEmployees();
-  }, [user]);
+  }, [canBasicDirectory]);
 
   useEffect(() => {
+    if (isBasicOnly) return;
     saveVisibleColumns(visibleColumnIds);
-  }, [visibleColumnIds]);
+  }, [visibleColumnIds, isBasicOnly]);
 
   const processedEmployees = useMemo(() => {
     // Keep status (and any other) filters even if that column is hidden.
@@ -522,7 +560,7 @@ export default function EmployeesDirectory() {
 
   const clearFilters = () => {
     setSearch('');
-    setColumnFilters(createDefaultColumnFilters());
+    setColumnFilters(isBasicOnly ? createEmptyColumnFilters() : createDefaultColumnFilters());
     setGroupBy('');
     setOpenFilterColumn(null);
   };
@@ -530,22 +568,24 @@ export default function EmployeesDirectory() {
   const hasActiveFilters = Boolean(search.trim() || groupBy)
     || Object.entries(columnFilters).some(([id, selected]) => {
       const values = selected || [];
-      if (id === 'status') return !(values.length === 1 && values[0] === 'Active');
+      if (!isBasicOnly && id === 'status') return !(values.length === 1 && values[0] === 'Active');
       return values.length > 0;
     });
 
   const tableHeader = (
     <thead>
       <tr className="border-b border-[#1a2540] bg-[#0b1220]">
-        <th rowSpan={2} className="px-4 py-3 text-left w-12 align-middle">
-          <input
-            type="checkbox"
-            checked={allVisibleSelected}
-            onChange={toggleSelectAllVisible}
-            aria-label="Select all visible employees"
-            className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
-          />
-        </th>
+        {!isBasicOnly && (
+          <th rowSpan={2} className="px-4 py-3 text-left w-12 align-middle">
+            <input
+              type="checkbox"
+              checked={allVisibleSelected}
+              onChange={toggleSelectAllVisible}
+              aria-label="Select all visible employees"
+              className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500"
+            />
+          </th>
+        )}
         {visibleColumns.map((column) => (
           <th
             key={`label-${column.id}`}
@@ -560,12 +600,14 @@ export default function EmployeesDirectory() {
             />
           </th>
         ))}
-        <th
-          rowSpan={2}
-          className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-widest text-slate-400 align-middle"
-        >
-          Actions
-        </th>
+        {!isBasicOnly && (
+          <th
+            rowSpan={2}
+            className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-widest text-slate-400 align-middle"
+          >
+            Actions
+          </th>
+        )}
       </tr>
       <tr className="border-b border-[#1a2540] bg-[#0b1220]">
         {visibleColumns.map((column) => (
@@ -612,7 +654,9 @@ export default function EmployeesDirectory() {
         <div>
           <h1 className="text-2xl font-bold text-white">Employees</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Manage employee profiles, HR records, and portal access
+            {isBasicOnly
+              ? 'Staff directory — name, job title, and department'
+              : 'Manage employee profiles, HR records, and portal access'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -623,7 +667,7 @@ export default function EmployeesDirectory() {
             placeholder="Search employees…"
             className="w-full sm:w-64 min-h-11 bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-4 py-2.5 focus:outline-none focus:border-indigo-500/60"
           />
-          {isAdmin && (
+          {!isBasicOnly && isAdmin && (
             <button
               type="button"
               onClick={() => navigate('/dashboard/hr/employees/new')}
@@ -645,74 +689,76 @@ export default function EmployeesDirectory() {
               onChange={(e) => setGroupBy(e.target.value)}
               className="bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-3 py-2"
             >
-              {GROUP_BY_OPTIONS.map((option) => (
+              {groupByOptions.map((option) => (
                 <option key={option.value || 'none'} value={option.value}>{option.label}</option>
               ))}
             </select>
           </label>
 
-          <div className="relative hidden md:block">
-            <button
-              type="button"
-              onClick={() => setShowColumnPicker((open) => !open)}
-              className="inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
-            >
-              <ColumnsIcon className="w-4 h-4" />
-              Columns
-              <span className="text-xs text-slate-500">{visibleColumns.length}/{TABLE_COLUMNS.length}</span>
-            </button>
-            {showColumnPicker && (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-20 cursor-default"
-                  aria-label="Close columns menu"
-                  onClick={() => setShowColumnPicker(false)}
-                />
-                <div className="absolute left-0 top-full mt-2 z-30 w-72 rounded-xl border border-[#1a2540] bg-[#0b1220] shadow-xl p-3 space-y-1">
-                  <div className="flex items-center justify-between px-1 pb-2">
-                    <p className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
-                      Show / hide columns
-                    </p>
-                    <button
-                      type="button"
-                      onClick={resetColumns}
-                      className="text-xs text-indigo-300 hover:text-indigo-200"
-                    >
-                      Reset
-                    </button>
-                  </div>
-                  {TABLE_COLUMNS.map((column) => {
-                    const checked = visibleColumnIds.includes(column.id);
-                    return (
-                      <label
-                        key={column.id}
-                        className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm ${
-                          column.locked
-                            ? 'text-slate-500 cursor-not-allowed'
-                            : 'text-slate-200 hover:bg-[#060e1a] cursor-pointer'
-                        }`}
+          {!isBasicOnly && (
+            <div className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => setShowColumnPicker((open) => !open)}
+                className="inline-flex items-center gap-2 min-h-11 px-3 py-2 rounded-lg border border-[#1a2540] text-slate-200 text-sm font-medium hover:bg-[#0b1220] transition-colors"
+              >
+                <ColumnsIcon className="w-4 h-4" />
+                Columns
+                <span className="text-xs text-slate-500">{visibleColumns.length}/{TABLE_COLUMNS.length}</span>
+              </button>
+              {showColumnPicker && (
+                <>
+                  <button
+                    type="button"
+                    className="fixed inset-0 z-20 cursor-default"
+                    aria-label="Close columns menu"
+                    onClick={() => setShowColumnPicker(false)}
+                  />
+                  <div className="absolute left-0 top-full mt-2 z-30 w-72 rounded-xl border border-[#1a2540] bg-[#0b1220] shadow-xl p-3 space-y-1">
+                    <div className="flex items-center justify-between px-1 pb-2">
+                      <p className="text-[10px] font-mono uppercase tracking-widest text-slate-500">
+                        Show / hide columns
+                      </p>
+                      <button
+                        type="button"
+                        onClick={resetColumns}
+                        className="text-xs text-indigo-300 hover:text-indigo-200"
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={Boolean(column.locked)}
-                          onChange={() => toggleColumn(column.id)}
-                          className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500 disabled:opacity-50"
-                        />
-                        <span>{column.label}</span>
-                        {column.locked && (
-                          <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-600">
-                            Required
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
+                        Reset
+                      </button>
+                    </div>
+                    {TABLE_COLUMNS.map((column) => {
+                      const checked = visibleColumnIds.includes(column.id);
+                      return (
+                        <label
+                          key={column.id}
+                          className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm ${
+                            column.locked
+                              ? 'text-slate-500 cursor-not-allowed'
+                              : 'text-slate-200 hover:bg-[#060e1a] cursor-pointer'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={Boolean(column.locked)}
+                            onChange={() => toggleColumn(column.id)}
+                            className="w-4 h-4 rounded border-[#1a2540] bg-[#060e1a] text-indigo-500 disabled:opacity-50"
+                          />
+                          <span>{column.label}</span>
+                          {column.locked && (
+                            <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-600">
+                              Required
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {hasActiveFilters && (
             <button
@@ -725,18 +771,20 @@ export default function EmployeesDirectory() {
           )}
           <span className="text-sm text-slate-500">
             {processedEmployees.length} of {employees.length} shown
-            {selectedUids.size > 0 ? ` · ${selectedUids.size} selected` : ''}
+            {!isBasicOnly && selectedUids.size > 0 ? ` · ${selectedUids.size} selected` : ''}
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowRollCallModal(true)}
-          disabled={selectedEmployees.length === 0}
-          className="px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
-        >
-          Generate roll call
-        </button>
+        {!isBasicOnly && (
+          <button
+            type="button"
+            onClick={() => setShowRollCallModal(true)}
+            disabled={selectedEmployees.length === 0}
+            className="px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors"
+          >
+            Generate roll call
+          </button>
+        )}
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -773,6 +821,7 @@ export default function EmployeesDirectory() {
                             selected={selectedUids.has(employee.uid)}
                             onToggleSelect={toggleSelect}
                             onManage={(uid) => navigate(`/dashboard/hr/employees/${uid}`)}
+                            isBasicOnly={isBasicOnly}
                           />
                         ))}
                       </div>
@@ -785,6 +834,7 @@ export default function EmployeesDirectory() {
                         selected={selectedUids.has(employee.uid)}
                         onToggleSelect={toggleSelect}
                         onManage={(uid) => navigate(`/dashboard/hr/employees/${uid}`)}
+                        isBasicOnly={isBasicOnly}
                       />
                     ))
                   )}
@@ -804,6 +854,7 @@ export default function EmployeesDirectory() {
                             onManage={(uid) => navigate(`/dashboard/hr/employees/${uid}`)}
                             visibleColumns={visibleColumns}
                             colSpan={colSpan}
+                            isBasicOnly={isBasicOnly}
                           />
                         ))
                       ) : (
@@ -815,6 +866,7 @@ export default function EmployeesDirectory() {
                             onToggleSelect={toggleSelect}
                             onManage={(uid) => navigate(`/dashboard/hr/employees/${uid}`)}
                             visibleColumns={visibleColumns}
+                            isBasicOnly={isBasicOnly}
                           />
                         ))
                       )}
@@ -827,7 +879,7 @@ export default function EmployeesDirectory() {
         )}
       </div>
 
-      {showRollCallModal && (
+      {!isBasicOnly && showRollCallModal && (
         <RollCallModal
           employees={selectedEmployees}
           groupBy={groupBy}
@@ -845,6 +897,7 @@ function GroupSection({
   onManage,
   visibleColumns,
   colSpan,
+  isBasicOnly = false,
 }) {
   return (
     <>
@@ -862,6 +915,7 @@ function GroupSection({
           onToggleSelect={onToggleSelect}
           onManage={onManage}
           visibleColumns={visibleColumns}
+          isBasicOnly={isBasicOnly}
         />
       ))}
     </>

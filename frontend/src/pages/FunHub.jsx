@@ -2,14 +2,12 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { usePortalShell } from '../context/PortalShellContext';
 import { canManagePortalAccess } from '../utils/portalAccess';
-import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
+import { SHOW_COACH_CAPITALIST, SHOW_COUNTRY_HOLES } from '../utils/featureFlags';
 import FunErrorBoundary from '../components/FunErrorBoundary';
 import PageSpinner from '../components/PageSpinner';
 
 const EmployeeFunPanel = lazy(() => import('../components/EmployeeFunPanel'));
-const MultiplayerPanel = lazy(() => import('../components/MultiplayerPanel'));
 const CoachCapitalistPanel = lazy(() => import('../components/CoachCapitalistPanel'));
 const CountryHolesDailyPanel = lazy(() =>
   import('../components/CountryHolesPanel').then((m) => ({ default: m.CountryHolesDailyPanel })),
@@ -20,23 +18,16 @@ const PollsPanel = lazy(() => import('../components/PollsPanel'));
 export default function FunHub() {
   const { user } = useAuth();
   const { t } = useLanguage();
-  const { openMultiplayerLobbies } = usePortalShell();
   const isAdmin = canManagePortalAccess(user);
 
   const tabs = [
     { id: 'daily', label: 'Daily Games', to: '/dashboard/fun/daily' },
-    {
-      id: 'multiplayer',
-      label: t('tabs.multiplayer') || 'Multiplayer',
-      to: '/dashboard/fun/multiplayer',
-      waitingCount: openMultiplayerLobbies,
-    },
     !user?.coachCapitalistBlocked && SHOW_COACH_CAPITALIST && {
       id: 'coach-capitalist',
       label: t('tabs.coachCapitalist') || 'Coach Capitalist',
       to: '/dashboard/fun/coach-capitalist',
     },
-    {
+    SHOW_COUNTRY_HOLES && {
       id: 'country-holes',
       label: t('tabs.countryHoles') || 'Country Holes',
       to: '/dashboard/fun/country-holes',
@@ -55,7 +46,7 @@ export default function FunHub() {
           <div>
             <h1 className="text-2xl font-bold text-cl-fg tracking-tight">Fun &amp; Arcade</h1>
             <p className="text-sm text-cl-muted mt-1">
-              Weekday daily puzzles, multiplayer lobbies, Coach Capitalist, and leaderboards.
+              Weekday daily puzzles, wallet, and leaderboards.
             </p>
           </div>
           {isAdmin && (
@@ -132,17 +123,11 @@ export default function FunHub() {
                 )}
               />
               <Route
-                path="multiplayer"
-                element={(
-                  <div className="w-full max-w-none px-1 sm:px-4">
-                    <MultiplayerPanel />
-                  </div>
-                )}
-              />
-              <Route
                 path="coach-capitalist"
                 element={
-                  user?.coachCapitalistBlocked ? (
+                  !SHOW_COACH_CAPITALIST ? (
+                    <Navigate to="/dashboard/fun/daily" replace />
+                  ) : user?.coachCapitalistBlocked ? (
                     <div className="max-w-lg mx-auto rounded-2xl border border-rose-500/35 bg-cl-elevated px-6 py-8 text-center shadow-xl">
                       <div className="text-[11px] uppercase tracking-[0.16em] text-rose-300">Coach Capitalist</div>
                       <h2 className="mt-2 text-lg font-semibold text-cl-fg">Access Unavailable</h2>
@@ -159,11 +144,15 @@ export default function FunHub() {
               />
               <Route
                 path="country-holes"
-                element={(
-                  <div className="w-full max-w-4xl mx-auto px-1 sm:px-4">
-                    <CountryHolesDailyPanel />
-                  </div>
-                )}
+                element={
+                  !SHOW_COUNTRY_HOLES ? (
+                    <Navigate to="/dashboard/fun/daily" replace />
+                  ) : (
+                    <div className="w-full max-w-4xl mx-auto px-1 sm:px-4">
+                      <CountryHolesDailyPanel />
+                    </div>
+                  )
+                }
               />
               <Route
                 path="leaderboards"

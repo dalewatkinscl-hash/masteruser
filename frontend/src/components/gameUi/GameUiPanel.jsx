@@ -21,7 +21,7 @@ export default function GameUiPanel({
   ].join(' ');
 
   return (
-    <div className={`gui-panel ${dark ? 'gui-panel--dark' : ''} ${className}`.trim()}>
+    <div className={`gui-panel ${dark ? 'gui-panel--dark cl-dark-surface' : ''} ${className}`.trim()}>
       {title != null ? (
         <div className={headerClass}>
           <span className="truncate">{title}</span>

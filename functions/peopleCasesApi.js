@@ -111,6 +111,12 @@ function canAccessBonusAdmin(profile, getEffectivePortalRole) {
   return canManageCases(profile, getEffectivePortalRole);
 }
 
+function canPromptBumpCard(profile, getEffectivePortalRole) {
+  if (!profile) return false;
+  if (hasFeatureAccess(profile, 'prompt_bump_card')) return true;
+  return canManageCases(profile, getEffectivePortalRole);
+}
+
 function createPeopleCasesApi({
   admin,
   db,
@@ -4012,7 +4018,14 @@ function createPeopleCasesApi({
         return;
       }
       const session = await getVerifiedSessionUser(req);
-      if (!assertManager(session, res)) return;
+      if (!session) {
+        res.status(401).json({ error: 'Authentication required.' });
+        return;
+      }
+      if (!canPromptBumpCard(session.profile, getEffectivePortalRole)) {
+        res.status(403).json({ error: 'Bump card prompt access is required.' });
+        return;
+      }
       const employeeUid = toTrimmedString(req.body?.employeeUid);
       if (!employeeUid) {
         res.status(400).json({ error: 'employeeUid is required.' });
@@ -4024,7 +4037,8 @@ function createPeopleCasesApi({
           res.status(404).json({ error: 'Employee not found.' });
           return;
         }
-        const caseId = toTrimmedString(req.body?.caseId);
+        const canCases = canManageCases(session.profile, getEffectivePortalRole);
+        const caseId = canCases ? toTrimmedString(req.body?.caseId) : '';
         let casePrefill = {};
         if (caseId) {
           const caseSnap = await db.collection('disciplinary_cases').doc(caseId).get();
@@ -6053,6 +6067,17 @@ function createPeopleCasesApi({
     getCaseNotificationSettings,
     saveCaseNotificationSettings: saveCaseNotificationSettingsApi,
     DOCUMENT_TYPES,
+    helpers: {
+      grievanceSubjectUidsOf,
+      ACTIVE_MEASURE_PRESETS,
+      measureExpiresAt,
+      isSupersededMeasure,
+      isActiveDisciplinaryMeasure,
+      measureGivenAt,
+      measureReason,
+      isActiveRestriction,
+      restrictionMeasureFromCase,
+    },
   };
 }
 

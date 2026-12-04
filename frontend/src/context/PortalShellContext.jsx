@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { canViewAllEmployeeProfiles, readJsonResponse } from '../utils/employeeProfile';
 import { fetchMyPendingRollCalls } from '../utils/rollCallLists';
 
-const POLL_INTERVAL_MS = 60000;
+const POLL_INTERVAL_MS = 180000;
+const VISIBILITY_MIN_GAP_MS = 60000;
 const DEFAULT_PHONE = '07734560791';
 const DEFAULT_TEL = 'tel:+447734560791';
 
@@ -23,8 +24,8 @@ export function PortalShellProvider({ children }) {
   const { user } = useAuth();
   const [caseActions, setCaseActions] = useState(EMPTY_CASE_ACTIONS);
   const [newSuggestionCount, setNewSuggestionCount] = useState(0);
-  const [openMultiplayerLobbies, setOpenMultiplayerLobbies] = useState(0);
   const [managedStaffSummary, setManagedStaffSummary] = useState(null);
+  const lastPollAtRef = useRef(0);
   const [rollCalls, setRollCalls] = useState([]);
   const [rollCallsLoading, setRollCallsLoading] = useState(true);
   const [emergencyPhone, setEmergencyPhone] = useState({
@@ -77,22 +78,6 @@ export function PortalShellProvider({ children }) {
     }
   }, [canSeeSuggestionBadge]);
 
-  const refreshMultiplayerBadge = useCallback(async () => {
-    try {
-      const response = await fetch('/api/listMultiplayerGames', { credentials: 'include' });
-      const payload = (await readJsonResponse(response)) || {};
-      if (response.ok && payload.openCounts) {
-        const totalWaiting = Object.values(payload.openCounts).reduce(
-          (sum, count) => sum + (Number(count) || 0),
-          0,
-        );
-        setOpenMultiplayerLobbies(totalWaiting);
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
   const refreshManagedStaff = useCallback(async () => {
     try {
       const response = await fetch('/api/getMyManagedStaff', { credentials: 'include' });
@@ -138,34 +123,29 @@ export function PortalShellProvider({ children }) {
   useEffect(() => {
     if (!user?.uid) return undefined;
 
-    const refreshAll = () => {
+    const refreshPeriodic = () => {
+      lastPollAtRef.current = Date.now();
       void refreshCaseActions();
       void refreshSuggestionBadge();
-      void refreshMultiplayerBadge();
-      void refreshManagedStaff();
       void refreshRollCalls();
     };
 
-    refreshAll();
+    refreshPeriodic();
+    void refreshManagedStaff();
     void refreshEmergencyPhone();
 
     const interval = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      void refreshCaseActions();
-      void refreshSuggestionBadge();
-      void refreshMultiplayerBadge();
-      void refreshManagedStaff();
-      void refreshRollCalls();
+      refreshPeriodic();
     }, POLL_INTERVAL_MS);
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        refreshAll();
+      if (document.visibilityState === 'visible' && Date.now() - lastPollAtRef.current >= VISIBILITY_MIN_GAP_MS) {
+        refreshPeriodic();
       }
     };
     const onCasesChanged = () => { void refreshCaseActions(); };
     const onSuggestionsChanged = () => { void refreshSuggestionBadge(); };
-    const onMultiplayerChanged = () => { void refreshMultiplayerBadge(); };
     const onCoverChanged = () => { void refreshManagedStaff(); };
     const onRollCallChanged = () => { void refreshRollCalls(); };
     const onEmergencyChanged = () => { void refreshEmergencyPhone(); };
@@ -173,7 +153,6 @@ export function PortalShellProvider({ children }) {
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('cl-cases-changed', onCasesChanged);
     window.addEventListener('cl-suggestions-changed', onSuggestionsChanged);
-    window.addEventListener('cl-multiplayer-changed', onMultiplayerChanged);
     window.addEventListener('cl-manager-cover-changed', onCoverChanged);
     window.addEventListener('cl-rollcall-changed', onRollCallChanged);
     window.addEventListener('cl-emergency-phone-changed', onEmergencyChanged);
@@ -183,7 +162,6 @@ export function PortalShellProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('cl-cases-changed', onCasesChanged);
       window.removeEventListener('cl-suggestions-changed', onSuggestionsChanged);
-      window.removeEventListener('cl-multiplayer-changed', onMultiplayerChanged);
       window.removeEventListener('cl-manager-cover-changed', onCoverChanged);
       window.removeEventListener('cl-rollcall-changed', onRollCallChanged);
       window.removeEventListener('cl-emergency-phone-changed', onEmergencyChanged);
@@ -192,7 +170,6 @@ export function PortalShellProvider({ children }) {
     user?.uid,
     refreshCaseActions,
     refreshSuggestionBadge,
-    refreshMultiplayerBadge,
     refreshManagedStaff,
     refreshRollCalls,
     refreshEmergencyPhone,
@@ -233,7 +210,6 @@ export function PortalShellProvider({ children }) {
       refreshCaseActions,
       newSuggestionCount,
       canSeeSuggestionBadge,
-      openMultiplayerLobbies,
       managedStaffSummary,
       hasManagedStaff,
       rollCalls,
@@ -251,7 +227,6 @@ export function PortalShellProvider({ children }) {
       refreshCaseActions,
       newSuggestionCount,
       canSeeSuggestionBadge,
-      openMultiplayerLobbies,
       managedStaffSummary,
       hasManagedStaff,
       rollCalls,

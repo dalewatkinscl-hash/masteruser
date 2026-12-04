@@ -29,19 +29,29 @@ const KEYBOARD_ROWS = [
   ['enter', ...'zxcvbnm'.split(''), 'back'],
 ];
 
-function tileClass(state) {
-  if (state === 'correct') return 'bg-emerald-600 border-emerald-500 text-white';
-  if (state === 'present') return 'bg-amber-500 border-amber-400 text-white';
-  if (state === 'absent') return 'bg-slate-700 border-slate-600 text-slate-200';
-  if (state === 'filled') return 'bg-[#0b1220] border-indigo-400/70 text-white';
+function tileClass(state, isLight, isKawaii) {
+  if (state === 'correct') return 'cl-keep-white bg-emerald-600 border-emerald-500 text-white';
+  if (state === 'present') return 'cl-keep-white bg-amber-500 border-amber-400 text-white';
+  if (state === 'absent') {
+    if (isKawaii) return 'bg-pink-200 border-pink-300 text-pink-900';
+    if (isLight) return 'cl-keep-white bg-slate-500 border-slate-500 text-white';
+    return 'bg-slate-700 border-slate-600 text-slate-200';
+  }
+  if (state === 'filled') {
+    if (isKawaii) return 'bg-white border-pink-400 text-pink-900';
+    if (isLight) return 'bg-white border-indigo-500 text-slate-900';
+    return 'bg-[#0b1220] border-indigo-400/70 text-white';
+  }
+  if (isKawaii) return 'bg-white/80 border-pink-200 text-pink-800';
+  if (isLight) return 'bg-white border-slate-300 text-slate-700';
   return 'bg-[#060e1a] border-[#1a2540] text-slate-300';
 }
 
 function keyClass(state, isLight, isKawaii) {
-  if (state === 'correct') return 'bg-emerald-600 text-white';
-  if (state === 'present') return 'bg-amber-500 text-white';
+  if (state === 'correct') return 'cl-keep-white bg-emerald-600 text-white';
+  if (state === 'present') return 'cl-keep-white bg-amber-500 text-white';
   if (isKawaii && state === 'absent') return 'bg-pink-100 text-pink-700 border border-pink-200';
-  if (state === 'absent') return isLight ? 'bg-slate-400 text-white' : 'bg-slate-700 text-slate-300';
+  if (state === 'absent') return isLight ? 'cl-keep-white bg-slate-500 text-white' : 'bg-slate-700 text-slate-300';
   if (isKawaii) return 'bg-white text-pink-800 hover:bg-pink-50 border border-pink-200 shadow-sm';
   if (isLight) return 'bg-slate-200 text-slate-800 hover:bg-slate-300 border border-slate-300';
   return 'bg-[#1a2540] text-slate-100 hover:bg-[#243050]';
@@ -272,7 +282,7 @@ export default function WordlePanel({
                 {row.letters.map((letter, i) => (
                   <div
                     key={`cell-${rowIndex}-${i}`}
-                    className={`w-12 h-12 sm:w-14 sm:h-14 border-2 rounded-md flex items-center justify-center text-lg font-bold uppercase ${tileClass(row.states[i])}`}
+                    className={`w-12 h-12 sm:w-14 sm:h-14 border-2 rounded-md flex items-center justify-center text-lg font-bold uppercase ${tileClass(row.states[i], isLight, isKawaii)}`}
                   >
                     {letter.trim()}
                   </div>

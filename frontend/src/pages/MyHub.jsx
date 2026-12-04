@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortalShell } from '../context/PortalShellContext';
-import { getAccessibleExternalPortals } from '../config/portals';
+import { getAccessibleExternalPortals, groupExternalPortalsByCategory } from '../config/portals';
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
 import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
 import RollCallBanner from '../components/RollCallBanner';
@@ -50,7 +50,6 @@ export default function MyHub() {
     caseActions,
     newSuggestionCount,
     canSeeSuggestionBadge,
-    openMultiplayerLobbies,
     managedStaffSummary,
     hasManagedStaff,
     rollCalls,
@@ -60,6 +59,10 @@ export default function MyHub() {
   } = usePortalShell();
 
   const externalPortals = useMemo(() => getAccessibleExternalPortals(user, t), [user, t]);
+  const groupedExternalPortals = useMemo(
+    () => groupExternalPortalsByCategory(externalPortals),
+    [externalPortals],
+  );
   const isCasesManager = canManagePeopleCases(user);
   const firstName = (user?.fullName || user?.email || 'there').trim().split(/\s+/)[0];
   const jobTitle = user?.employeeProfile?.jobRole || user?.employeeProfile?.jobTitle || '';
@@ -270,26 +273,37 @@ export default function MyHub() {
                 <span className="text-xs font-mono text-cl-muted">{externalPortals.length} apps</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                {externalPortals.map((portal) => (
-                  <a
-                    key={portal.key}
-                    href={portal.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover hover:border-cl-border-hover px-3.5 py-3 transition-all"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="p-2 rounded-lg bg-cl-elevated border border-cl-border text-cl-accent shrink-0">
-                        <PortalCategoryIcon iconKey={portal.iconKey} className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-cl-fg truncate">{portal.label}</p>
-                        <p className="text-[11px] text-cl-muted truncate">{portal.roleLabel}</p>
-                      </div>
+              <div className="space-y-4">
+                {groupedExternalPortals.map((group) => (
+                  <div key={group.category} className="space-y-2">
+                    {groupedExternalPortals.length > 1 && (
+                      <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-cl-muted">
+                        {group.category}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                      {group.portals.map((portal) => (
+                        <a
+                          key={portal.key}
+                          href={portal.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group flex items-center justify-between gap-3 rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover hover:border-cl-border-hover px-3.5 py-3 transition-all"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="p-2 rounded-lg bg-cl-elevated border border-cl-border text-cl-accent shrink-0">
+                              <PortalCategoryIcon iconKey={portal.iconKey} className="w-4 h-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-cl-fg truncate">{portal.label}</p>
+                              <p className="text-[11px] text-cl-muted truncate">{portal.roleLabel}</p>
+                            </div>
+                          </div>
+                          <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted group-hover:text-cl-fg shrink-0" />
+                        </a>
+                      ))}
                     </div>
-                    <ExternalLinkIcon className="w-3.5 h-3.5 text-cl-muted group-hover:text-cl-fg shrink-0" />
-                  </a>
+                  </div>
                 ))}
               </div>
             </section>
@@ -367,14 +381,9 @@ export default function MyHub() {
                 <GamepadIcon className="w-5 h-5 text-cl-accent" />
                 <h2 className="text-base font-semibold text-cl-fg">Fun &amp; Arcade</h2>
               </div>
-              {openMultiplayerLobbies > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/35">
-                  {openMultiplayerLobbies} waiting
-                </span>
-              )}
             </div>
             <p className="text-xs text-cl-muted leading-relaxed">
-              Play today’s weekday puzzles, challenge colleagues in multiplayer, or climb the Coach Capitalist leaderboard.
+              Play today’s weekday puzzles or check your coin wallet and leaderboards.
             </p>
             <div className="grid grid-cols-1 gap-2">
               <Link
@@ -383,7 +392,7 @@ export default function MyHub() {
               >
                 Open Fun &amp; Arcade
               </Link>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={`grid ${SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                 {SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked && (
                   <Link
                     to="/dashboard/fun/coach-capitalist"

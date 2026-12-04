@@ -12,6 +12,7 @@ const {
   resolveEmployeeSharePointPaths,
   suggestEmployeeFolders,
   uploadDisciplinaryDocument,
+  uploadProbationDocument,
   validateEmployeeFolder,
   deleteDriveItem,
 } = require('./sharepoint');
@@ -58,6 +59,8 @@ const { createPeopleCasesApi } = require('./peopleCasesApi');
 const { createRollCallListsApi } = require('./rollCallLists');
 const { createMultiplayerHandlers } = require('./multiplayer');
 const { createAppraisalsApi } = require('./appraisals');
+const { createProbationApi, runProbationReminders } = require('./probation');
+const { createHrDashboardSummaryApi } = require('./hrDashboardSummary');
 const { canManageCases } = require('./peopleCases');
 const {
   getMyManagedStaffData,
@@ -589,6 +592,29 @@ function clearSharedSessionCookie(res) {
   });
 
   res.cookie(SESSION_COOKIE_NAME, '', baseOptions);
+}
+
+const THEME_COOKIE_NAME = 'cl_theme';
+const THEME_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
+function setSharedThemeCookie(res, theme) {
+  const normalized = normalizeThemePreference(theme);
+  if (!normalized) return;
+
+  const baseOptions = {
+    httpOnly: false,
+    maxAge: THEME_COOKIE_MAX_AGE_MS,
+    sameSite: 'lax',
+    secure: true,
+    path: '/',
+  };
+
+  res.cookie(THEME_COOKIE_NAME, normalized, {
+    ...baseOptions,
+    domain: '.countrylion.co.uk',
+  });
+
+  res.cookie(THEME_COOKIE_NAME, normalized, baseOptions);
 }
 
 async function getUserProfile(uid) {
@@ -1494,6 +1520,7 @@ exports.loginWithCookie = onRequest(
     });
 
     setSharedSessionCookie(res, sessionCookie);
+    setSharedThemeCookie(res, profile.themePreference);
 
     res.status(200).json({ status: 'ok' });
   }),
@@ -1533,6 +1560,7 @@ exports.loginPortalUser = onRequest(
     });
 
     setSharedSessionCookie(res, sessionCookie);
+    setSharedThemeCookie(res, profile.themePreference);
 
     // Return effective access (including implicit HR for master admins) for redirect logic.
     res.status(200).json({ status: 'ok', user: buildEffectiveProfile(profile) });
@@ -1574,6 +1602,7 @@ exports.verifySession = onRequest(
     if (verified?.sessionCookie) {
       setSharedSessionCookie(res, verified.sessionCookie);
     }
+    setSharedThemeCookie(res, adminProfile.themePreference);
 
     res.status(200).json({ user: buildEffectiveProfile(adminProfile) });
   }),
@@ -2296,6 +2325,7 @@ exports.verifyPortalSession = onRequest(
       }
 
       setSharedSessionCookie(res, verified.sessionCookie);
+      setSharedThemeCookie(res, profile.themePreference);
       res.status(200).json({ user: buildEffectiveProfile(profile), role });
     } catch {
       res.status(401).json({ error: 'Not authenticated.' });
@@ -3112,25 +3142,50 @@ exports.getEmployeeProfiles = onRequest(
       return;
     }
 
-    if (
-      !canViewAllEmployeeProfiles(session.profile, getEffectivePortalRole)
-      && !canManageCases(session.profile, getEffectivePortalRole)
-    ) {
+    const hasFullAccess = canViewAllEmployeeProfiles(session.profile, getEffectivePortalRole)
+      || canManageCases(session.profile, getEffectivePortalRole);
+    const hasBasicAccess = hasFeatureAccess(session.profile, 'basic_employee_directory')
+      || hasFeatureAccess(session.profile, 'prompt_bump_card');
+
+    if (!hasFullAccess && !hasBasicAccess) {
       res.status(403).json({ error: 'Insufficient access to view employee profiles.' });
       return;
     }
 
     try {
       const snapshot = await db.collection('users').get();
+      if (hasFullAccess) {
+        const employees = snapshot.docs
+          .map((doc) => buildEmployeeProfileResponse({ ...doc.data(), uid: doc.id }))
+          .sort((a, b) => (a.fullName || a.email).localeCompare(b.fullName || b.email));
+
+        if (session.verified?.sessionCookie) {
+          setSharedSessionCookie(res, session.verified.sessionCookie);
+        }
+
+        res.status(200).json({ employees, accessLevel: 'full' });
+        return;
+      }
+
+      // Strictly minimal projection for junior staff (active staff: Name, Job Role, Department only).
       const employees = snapshot.docs
-        .map((doc) => buildEmployeeProfileResponse({ ...doc.data(), uid: doc.id }))
-        .sort((a, b) => (a.fullName || a.email).localeCompare(b.fullName || b.email));
+        .map((doc) => ({ id: doc.id, data: doc.data() || {} }))
+        .filter(({ data }) => data.isActive !== false)
+        .map(({ id, data }) => ({
+          uid: id,
+          fullName: data.fullName || '',
+          employeeProfile: {
+            jobRole: data.employeeProfile?.jobRole || '',
+            department: data.employeeProfile?.department || '',
+          },
+        }))
+        .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
 
       if (session.verified?.sessionCookie) {
         setSharedSessionCookie(res, session.verified.sessionCookie);
       }
 
-      res.status(200).json({ employees });
+      res.status(200).json({ employees, accessLevel: 'basic' });
     } catch (error) {
       console.error('getEmployeeProfiles failed', error);
       res.status(500).json({ error: 'Failed to fetch employee profiles.' });
@@ -3396,6 +3451,9 @@ exports.updateEmployeeProfile = onRequest(
 
       if (session.verified?.sessionCookie) {
         setSharedSessionCookie(res, session.verified.sessionCookie);
+      }
+      if (isOwnProfile && firestoreUpdate.themePreference !== undefined) {
+        setSharedThemeCookie(res, updatedProfile.themePreference);
       }
 
       res.status(200).json(withCoinAwards({
@@ -3970,7 +4028,17 @@ exports.checkHrMilestoneAlerts = onSchedule(
       gmailPass: gmailPass.value(),
       hrEmail: hrNotificationEmail.value(),
     });
-    console.log('checkHrMilestoneAlerts completed', result);
+    let probationResult = null;
+    try {
+      probationResult = await runProbationReminders(db, admin, {
+        gmailUser: gmailUser.value(),
+        gmailPass: gmailPass.value(),
+        hrEmail: hrNotificationEmail.value(),
+      });
+    } catch (err) {
+      console.error('runProbationReminders failed:', err);
+    }
+    console.log('checkHrMilestoneAlerts completed', result, 'probationReminders:', probationResult);
   },
 );
 
@@ -4761,6 +4829,42 @@ exports.getAppraisals = appraisalsApi.getAppraisals;
 exports.getEmployeeAppraisals = appraisalsApi.getEmployeeAppraisals;
 exports.saveAppraisal = appraisalsApi.saveAppraisal;
 exports.deleteAppraisal = appraisalsApi.deleteAppraisal;
+
+const { probationApi } = createProbationApi({
+  admin,
+  db,
+  onRequest,
+  withCors,
+  getVerifiedSessionUser,
+  getEffectivePortalRole,
+  canViewAllEmployeeProfiles,
+  canManageCases,
+  getSharePointConfig,
+  isSharePointConfigured,
+  uploadProbationDocument,
+  gmailSecrets: [gmailUser, gmailPass],
+  getGmailCredentials: () => ({
+    user: gmailUser.value(),
+    pass: gmailPass.value(),
+  }),
+});
+
+exports.probationApi = probationApi;
+
+const hrDashboardSummaryApi = createHrDashboardSummaryApi({
+  db,
+  onRequest,
+  withCors,
+  getVerifiedSessionUser,
+  getEffectivePortalRole,
+  canViewAllEmployeeProfiles,
+  canManageCases,
+  canModerateSuggestions,
+  setSharedSessionCookie,
+  peopleCasesHelpers: peopleCasesApi.helpers,
+});
+
+exports.getHrDashboardSummary = hrDashboardSummaryApi.getHrDashboardSummary;
 
 // GET → verify SharePoint connectivity and return the resolved folder path for an employee.
 exports.getSharePointDisciplinaryPath = onRequest(
@@ -15829,11 +15933,11 @@ exports.getProfileWidgets = onRequest(
           .catch(async () => db.collection('polls').where('resultsPublic', '==', true).limit(20).get()),
         buildTriviaLeaderboard(dayKey),
         buildWordleLeaderboard(dayKey),
-        buildNonogramLeaderboard(dayKey),
+        Promise.resolve([]),
         buildSokobanLeaderboard(dayKey),
-        buildBoggleLeaderboard(dayKey),
+        Promise.resolve([]),
         buildConnectionsLeaderboard(dayKey),
-        dayKey >= LETTERBOX_LIVE_FROM ? buildLetterboxLeaderboard(dayKey) : Promise.resolve([]),
+        Promise.resolve([]),
       ]);
 
       const publicPolls = [];
@@ -16292,6 +16396,7 @@ exports.verifyUserSession = onRequest(
       }
 
       setSharedSessionCookie(res, verified.sessionCookie);
+      setSharedThemeCookie(res, profile.themePreference);
 
       res.status(200).json({ user: buildEffectiveProfile(profile) });
     } catch {

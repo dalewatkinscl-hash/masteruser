@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useState } from 'react';
 import EmployeeCaseActionsPanel from '../components/EmployeeCaseActionsPanel';
+import MyProbationCard from '../components/MyProbationCard';
 
 export default function MyCasesPage() {
   const location = useLocation();
@@ -37,6 +38,7 @@ export default function MyCasesPage() {
       ) : null}
 
       <EmployeeCaseActionsPanel />
+      <MyProbationCard />
     </div>
   );
 }

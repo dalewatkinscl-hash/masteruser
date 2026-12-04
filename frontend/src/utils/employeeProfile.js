@@ -1,3 +1,5 @@
+import { hasFeatureAccess } from './featureAccess';
+
 export function canViewAllEmployeeProfiles(user) {
   if (user?.portalsAccess?.master_admin === 'admin') return true;
   const hrRole = user?.portalsAccess?.hr_app;
@@ -12,9 +14,19 @@ export function canManagePortalAccess(user) {
   return user?.portalsAccess?.master_admin === 'admin';
 }
 
-/** Employee directory / milestones / roll calls inside the in-app HR portal. */
+/** Full employee directory / milestones / roll calls inside the in-app HR portal. */
 export function canAccessHrDirectory(user) {
   return canViewAllEmployeeProfiles(user);
+}
+
+/** Employee directory list entry — full HR/Admin OR junior staff basic_employee_directory feature. */
+export function canViewBasicEmployeeDirectory(user) {
+  return canViewAllEmployeeProfiles(user) || hasFeatureAccess(user, 'basic_employee_directory');
+}
+
+/** Strictly restricted basic view (Name, Role & Department only). */
+export function isBasicEmployeeDirectoryOnly(user) {
+  return canViewBasicEmployeeDirectory(user) && !canViewAllEmployeeProfiles(user);
 }
 
 /** Department choices on the employee profile. */

@@ -212,28 +212,49 @@
 
 /*
  * Remap hardcoded dark Tailwind colors for Light & Kawaii themes.
+ * Intentionally dark game stages/cabinets/tutorials opt out via `.cl-dark-surface`.
  */
-html:not([data-theme='dark']) [class*='bg-[#0b1220]'],
-html:not([data-theme='dark']) [class*='bg-[#060e1a]'],
-html:not([data-theme='dark']) [class*='bg-[#0a1220]'] {
+.cl-dark-surface {
+  color: #ededef;
+  color-scheme: dark;
+}
+
+html:not([data-theme='dark']) [class*='bg-[#0b1220]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#060e1a]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0a1220]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#030712]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#060d18]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#070d18]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#08101d]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#090e17]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0a0f1a]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0b1322]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0d1524]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0d1627]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#0e172a]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#111827]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#111a2c]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#121a2c]']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='bg-[#121c2e]']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   background-color: var(--cl-card-bg) !important;
 }
 
 /* Pad / chip surfaces that stay navy on dark themes */
-html:not([data-theme='dark']) [class*='bg-[#1a2540]'] {
+html:not([data-theme='dark']) [class*='bg-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   background-color: oklch(var(--b3)) !important;
 }
 
-html:not([data-theme='dark']) [class*='hover:bg-[#243050]']:hover {
+html:not([data-theme='dark']) [class*='hover:bg-[#243050]']:not(.cl-dark-surface):not(.cl-dark-surface *):hover,
+html:not([data-theme='dark']) [class*='hover:bg-[#0e172a]']:not(.cl-dark-surface):not(.cl-dark-surface *):hover {
   background-color: oklch(var(--bc) / 0.12) !important;
 }
 
-html:not([data-theme='dark']) [class*='border-[#1a2540]'] {
+html:not([data-theme='dark']) [class*='border-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   border-color: var(--cl-panel-border) !important;
 }
 
-/* Remap text-white onto dark foreground ONLY when NOT sitting on a solid coloured button/badge */
-html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-keep-white):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class*='bg-amber-5']):not([class*='bg-amber-6']):not([class*='bg-cyan-6']):not([class*='bg-red-6']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class*='bg-cl-accent']) {
+/* Remap text-white onto dark foreground ONLY when NOT sitting on a solid coloured button/badge or dark game surface */
+html:not([data-theme='dark']) [class*='text-white']:not(.btn):not(.cl-keep-white):not(.cl-dark-surface):not(.cl-dark-surface *):not([class*='bg-indigo-6']):not([class*='bg-indigo-5']):not([class*='bg-emerald-6']):not([class*='bg-emerald-5']):not([class*='bg-rose-6']):not([class*='bg-rose-5']):not([class*='bg-amber-5']):not([class*='bg-amber-6']):not([class*='bg-cyan-6']):not([class*='bg-red-6']):not([class*='bg-green-6']):not([class*='bg-blue-6']):not([class*='bg-sky-6']):not([class*='bg-violet-6']):not([class*='bg-teal-6']):not([class*='bg-pink-6']):not([class*='bg-cl-accent']) {
   color: var(--cl-foreground) !important;
 }
 
@@ -256,63 +277,94 @@ html:not([data-theme='dark']) [class*='bg-sky-6'][class*='text-white'] {
   color: #ffffff !important;
 }
 
-html:not([data-theme='dark']) [class*='text-slate-100'],
-html:not([data-theme='dark']) [class*='text-slate-200'] {
+html:not([data-theme='dark']) [class*='text-slate-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-slate-200']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: var(--cl-hardcoded-text-strong) !important;
 }
 
-html:not([data-theme='dark']) [class*='text-slate-300'] {
+html:not([data-theme='dark']) [class*='text-slate-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: var(--cl-hardcoded-text-mid) !important;
 }
 
-html:not([data-theme='dark']) [class*='text-slate-400'],
-html:not([data-theme='dark']) [class*='text-slate-500'] {
+html:not([data-theme='dark']) [class*='text-slate-400']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-slate-500']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: var(--cl-hardcoded-text-muted) !important;
 }
 
 /* Pastel accents were authored for dark navy cards — keep strong readable contrast on Light & Kawaii. */
-html:not([data-theme='dark']) [class*='text-indigo-50'],
-html:not([data-theme='dark']) [class*='text-indigo-100'],
-html:not([data-theme='dark']) [class*='text-indigo-200'] {
+html:not([data-theme='dark']) [class*='text-indigo-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-200']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: var(--cl-foreground) !important;
 }
 
-html:not([data-theme='dark']) [class*='text-indigo-300'],
-html:not([data-theme='dark']) [class*='text-indigo-400'] {
+html:not([data-theme='dark']) [class*='text-indigo-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-indigo-400']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #4338ca !important;
 }
 
-html:not([data-theme='dark']) [class*='text-amber-50'],
-html:not([data-theme='dark']) [class*='text-amber-100'] {
+html:not([data-theme='dark']) [class*='text-sky-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-sky-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #0369a1 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-amber-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-amber-100']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #78350f !important;
 }
 
-html:not([data-theme='dark']) [class*='text-amber-200'],
-html:not([data-theme='dark']) [class*='text-amber-300'] {
+html:not([data-theme='dark']) [class*='text-amber-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-amber-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #92400e !important;
 }
 
-html:not([data-theme='dark']) [class*='text-emerald-200'],
-html:not([data-theme='dark']) [class*='text-emerald-300'] {
+html:not([data-theme='dark']) [class*='text-orange-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-orange-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-orange-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #9a3412 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-emerald-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-100']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #065f46 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-emerald-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-emerald-400']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #047857 !important;
 }
 
-html:not([data-theme='dark']) [class*='text-rose-200'],
-html:not([data-theme='dark']) [class*='text-rose-300'] {
+html:not([data-theme='dark']) [class*='text-rose-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-rose-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-rose-300']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-red-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-red-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #be123c !important;
 }
 
-html:not([data-theme='dark']) [class*='text-cyan-200'],
-html:not([data-theme='dark']) [class*='text-cyan-300'] {
+html:not([data-theme='dark']) [class*='text-cyan-50']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-cyan-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-cyan-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-cyan-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #0e7490 !important;
 }
 
-html:not([data-theme='dark']) [class*='text-pink-200'],
-html:not([data-theme='dark']) [class*='text-pink-300'] {
+html:not([data-theme='dark']) [class*='text-purple-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-purple-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-fuchsia-100']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-fuchsia-200']:not(.cl-dark-surface):not(.cl-dark-surface *) {
+  color: #6b21a8 !important;
+}
+
+html:not([data-theme='dark']) [class*='text-pink-200']:not(.cl-dark-surface):not(.cl-dark-surface *),
+html:not([data-theme='dark']) [class*='text-pink-300']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   color: #be185d !important;
 }
 
-html:not([data-theme='dark']) [class*='divide-[#1a2540]'] > :not([hidden]) ~ :not([hidden]) {
+html:not([data-theme='dark']) [class*='divide-[#1a2540]']:not(.cl-dark-surface):not(.cl-dark-surface *) > :not([hidden]) ~ :not([hidden]) {
   border-color: var(--cl-panel-border);
 }
 
@@ -324,11 +376,11 @@ html[data-theme='kawaii'] [class*='ring-[#060e1a]'] {
   --tw-ring-color: #fff0f8;
 }
 
-html[data-theme='light'] [class*='bg-black/'] {
+html[data-theme='light'] [class*='bg-black/']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   background-color: rgba(15, 23, 42, 0.35) !important;
 }
 
-html[data-theme='kawaii'] [class*='bg-black/'] {
+html[data-theme='kawaii'] [class*='bg-black/']:not(.cl-dark-surface):not(.cl-dark-surface *) {
   background-color: rgba(236, 72, 153, 0.18) !important;
 }
 
@@ -1831,4 +1883,172 @@ html[data-theme='autumn'] .sokoban-legend__credit {
 .casefile-pixel {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+/* ============================================================================
+ * Portal Access Matrix — dual frozen panes & high-contrast access pills
+ * ========================================================================== */
+.cl-matrix-sticky-head {
+  background-color: var(--cl-bg-elevated);
+}
+
+.cl-matrix-sticky-subhead {
+  background-color: var(--cl-card-bg-soft);
+}
+
+.cl-matrix-sticky-col {
+  background-color: var(--cl-card-bg);
+  box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme='dark'] .cl-matrix-sticky-col {
+  box-shadow: 4px 0 12px -4px rgba(0, 0, 0, 0.65);
+}
+
+.cl-matrix-row:hover td:not(.cl-matrix-sticky-col) {
+  background-color: var(--cl-surface);
+}
+
+.cl-matrix-row:hover .cl-matrix-sticky-col {
+  background-color: var(--cl-card-bg-soft);
+}
+
+html[data-theme='dark'] .cl-matrix-row:hover .cl-matrix-sticky-col {
+  background-color: #10192d;
+}
+
+.cl-matrix-row--dirty td:not(.cl-matrix-sticky-col) {
+  background-color: rgba(245, 158, 11, 0.05);
+}
+
+.cl-matrix-row--dirty .cl-matrix-sticky-col {
+  background-color: #fffbeb;
+}
+
+html[data-theme='dark'] .cl-matrix-row--dirty .cl-matrix-sticky-col {
+  background-color: #17150d;
+}
+
+select.cl-matrix-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  border-width: 1px;
+  border-style: solid;
+  padding: 0 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-align-last: center;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+
+select.cl-matrix-select.cl-matrix-default-select {
+  height: 1.25rem;
+  font-size: 0.5625rem;
+  font-weight: 500;
+  padding: 0 0.15rem;
+}
+
+select.cl-matrix-select:hover {
+  filter: brightness(0.97);
+}
+
+html[data-theme='dark'] select.cl-matrix-select:hover {
+  filter: brightness(1.1);
+}
+
+html:not([data-theme='dark']) select.cl-matrix-select.cl-matrix-pill-admin,
+html:not([data-theme='dark']) .cl-matrix-pill-admin {
+  background-color: #eef2ff !important;
+  color: #3730a3 !important;
+  border-color: #a5b4fc !important;
+}
+
+html[data-theme='dark'] select.cl-matrix-select.cl-matrix-pill-admin,
+html[data-theme='dark'] .cl-matrix-pill-admin {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+  color: #c7d2fe !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+}
+
+html:not([data-theme='dark']) select.cl-matrix-select.cl-matrix-pill-manager,
+html:not([data-theme='dark']) .cl-matrix-pill-manager {
+  background-color: #e0f2fe !important;
+  color: #0369a1 !important;
+  border-color: #7dd3fc !important;
+}
+
+html[data-theme='dark'] select.cl-matrix-select.cl-matrix-pill-manager,
+html[data-theme='dark'] .cl-matrix-pill-manager {
+  background-color: rgba(14, 165, 233, 0.2) !important;
+  color: #bae6fd !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+html:not([data-theme='dark']) select.cl-matrix-select.cl-matrix-pill-staff,
+html:not([data-theme='dark']) .cl-matrix-pill-staff {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #6ee7b7 !important;
+}
+
+html[data-theme='dark'] select.cl-matrix-select.cl-matrix-pill-staff,
+html[data-theme='dark'] .cl-matrix-pill-staff {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  color: #a7f3d0 !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+}
+
+html:not([data-theme='dark']) select.cl-matrix-select.cl-matrix-pill-off,
+html:not([data-theme='dark']) .cl-matrix-pill-off {
+  background-color: var(--cl-card-bg-soft) !important;
+  color: var(--cl-foreground-muted) !important;
+  border-color: var(--cl-panel-border) !important;
+}
+
+html[data-theme='dark'] select.cl-matrix-select.cl-matrix-pill-off,
+html[data-theme='dark'] .cl-matrix-pill-off {
+  background-color: var(--cl-card-bg-soft) !important;
+  color: var(--cl-foreground-muted) !important;
+  border-color: var(--cl-panel-border) !important;
+}
+
+html:not([data-theme='dark']) .cl-matrix-pill-feature-on {
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  border-color: #34d399 !important;
+}
+
+html[data-theme='dark'] .cl-matrix-pill-feature-on {
+  background-color: rgba(16, 185, 129, 0.25) !important;
+  color: #6ee7b7 !important;
+  border-color: rgba(52, 211, 153, 0.5) !important;
+}
+
+html:not([data-theme='dark']) .cl-matrix-pill-inherited {
+  background-color: #f5f3ff !important;
+  color: #5b21b6 !important;
+  border-color: #c4b5fd !important;
+  border-style: dashed !important;
+}
+
+html[data-theme='dark'] .cl-matrix-pill-inherited {
+  background-color: rgba(99, 102, 241, 0.12) !important;
+  color: #a5b4fc !important;
+  border-color: rgba(129, 140, 248, 0.45) !important;
+  border-style: dashed !important;
+}
+
+select.cl-matrix-select option {
+  color: var(--cl-foreground);
+  background-color: var(--cl-input-bg);
+  text-align: left;
 }
