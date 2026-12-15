@@ -16639,3 +16639,201 @@ exports.createDragRaceChallenge = onRequest(
     }
   }),
 );
+
+// ─── Portal Announcements — Private View Tracking ───────────────────────────
+
+const PORTAL_ANNOUNCEMENTS_COLLECTION = 'portal_announcements';
+const DEFAULT_ANNOUNCEMENT_ID = 'f1-eos-thank-you-2026';
+const ANNOUNCEMENT_TRACKING_OWNER_UIDS = new Set([
+  'R42J0IYo6OR9QvVEXcyVYCpZ8EF3',
+]);
+const ANNOUNCEMENT_TRACKING_OWNER_EMAILS = new Set([
+  'dalewatkins@countrylion.co.uk',
+]);
+
+function isAnnouncementTrackingOwner(profile) {
+  if (!profile) return false;
+  const uid = String(profile.uid || '').trim();
+  const email = String(profile.email || profile.workEmail || '').trim().toLowerCase();
+  return ANNOUNCEMENT_TRACKING_OWNER_UIDS.has(uid) || ANNOUNCEMENT_TRACKING_OWNER_EMAILS.has(email);
+}
+
+function sanitizeAnnouncementId(value) {
+  const raw = String(value || '').trim();
+  return /^[a-z0-9_-]{2,80}$/i.test(raw) ? raw : DEFAULT_ANNOUNCEMENT_ID;
+}
+
+function serializeAnnouncementTimestamp(value) {
+  if (!value) return null;
+  if (typeof value.toDate === 'function') return value.toDate().toISOString();
+  if (value._seconds) return new Date(value._seconds * 1000).toISOString();
+  if (typeof value === 'string') return value;
+  return null;
+}
+
+exports.recordAnnouncementView = onRequest(
+  { region: 'europe-west2' },
+  withCors(async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+    const session = await getVerifiedSessionUser(req);
+    if (!session) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    try {
+      const announcementId = sanitizeAnnouncementId(req.body?.announcementId);
+      const event = req.body?.event === 'dismissed' ? 'dismissed' : 'seen';
+      const dontShowAgain = req.body?.dontShowAgain === true;
+
+      const uid = String(session.profile.uid || '').trim();
+      if (!uid) {
+        res.status(400).json({ error: 'User profile missing UID.' });
+        return;
+      }
+
+      const fullName = String(session.profile.fullName || session.profile.email || 'Employee').trim();
+      const email = String(session.profile.email || session.profile.workEmail || '').trim().toLowerCase();
+      const department = String(session.profile.employeeProfile?.department || session.profile.department || '').trim();
+      const jobTitle = String(session.profile.employeeProfile?.jobTitle || session.profile.jobTitle || '').trim();
+
+      const viewRef = db
+        .collection(PORTAL_ANNOUNCEMENTS_COLLECTION)
+        .doc(announcementId)
+        .collection('views')
+        .doc(uid);
+
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(viewRef);
+        const existing = snap.exists ? (snap.data() || {}) : null;
+        const now = admin.firestore.FieldValue.serverTimestamp();
+
+        const patch = {
+          uid,
+          fullName,
+          email,
+          department,
+          jobTitle,
+          updatedAt: now,
+        };
+
+        if (!existing?.firstSeenAt) {
+          patch.firstSeenAt = now;
+        }
+
+        if (event === 'seen') {
+          patch.lastSeenAt = now;
+          patch.viewCount = (Number(existing?.viewCount) || 0) + 1;
+        } else {
+          patch.dismissedAt = now;
+          patch.dontShowAgain = dontShowAgain || existing?.dontShowAgain === true;
+        }
+
+        tx.set(viewRef, patch, { merge: true });
+      });
+
+      res.status(200).json({ ok: true });
+    } catch (error) {
+      console.error('recordAnnouncementView failed', error);
+      res.status(500).json({ error: error.message || 'Failed to record announcement view.' });
+    }
+  }),
+);
+
+exports.getAnnouncementViews = onRequest(
+  { region: 'europe-west2' },
+  withCors(async (req, res) => {
+    if (req.method !== 'GET') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+    const session = await getVerifiedSessionUser(req);
+    if (!session) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    if (!isAnnouncementTrackingOwner(session.profile)) {
+      res.status(403).json({ error: 'Not authorised to view announcement tracking.' });
+      return;
+    }
+
+    try {
+      const announcementId = sanitizeAnnouncementId(req.query?.announcementId);
+      const [viewsSnap, usersSnap] = await Promise.all([
+        db.collection(PORTAL_ANNOUNCEMENTS_COLLECTION).doc(announcementId).collection('views').get(),
+        db.collection('users').get(),
+      ]);
+
+      const usersByUid = new Map();
+      const activeUsers = [];
+      const activeUidSet = new Set();
+
+      for (const doc of usersSnap.docs) {
+        const data = doc.data() || {};
+        const uid = doc.id;
+        const fullName = String(data.fullName || data.email || 'Employee').trim();
+        const email = String(data.email || data.workEmail || '').trim().toLowerCase();
+        const department = String(data.employeeProfile?.department || data.department || '').trim();
+        const jobTitle = String(data.employeeProfile?.jobTitle || data.jobTitle || '').trim();
+        const userSummary = { uid, fullName, email, department, jobTitle };
+        usersByUid.set(uid, userSummary);
+
+        if (data.isActive !== false && data.hasPortalAccount !== false) {
+          activeUsers.push(userSummary);
+          activeUidSet.add(uid);
+        }
+      }
+
+      const seen = viewsSnap.docs.map((doc) => {
+        const data = doc.data() || {};
+        const uid = String(data.uid || doc.id).trim();
+        const directoryUser = usersByUid.get(uid);
+        return {
+          uid,
+          fullName: String(data.fullName || directoryUser?.fullName || data.email || 'Employee').trim(),
+          email: String(data.email || directoryUser?.email || '').trim().toLowerCase(),
+          department: String(data.department || directoryUser?.department || '').trim(),
+          jobTitle: String(data.jobTitle || directoryUser?.jobTitle || '').trim(),
+          firstSeenAt: serializeAnnouncementTimestamp(data.firstSeenAt),
+          lastSeenAt: serializeAnnouncementTimestamp(data.lastSeenAt),
+          viewCount: Number(data.viewCount) || 0,
+          dontShowAgain: Boolean(data.dontShowAgain),
+          dismissedAt: serializeAnnouncementTimestamp(data.dismissedAt),
+        };
+      });
+
+      seen.sort((a, b) => {
+        const aTime = Date.parse(a.firstSeenAt || a.lastSeenAt || '') || 0;
+        const bTime = Date.parse(b.firstSeenAt || b.lastSeenAt || '') || 0;
+        return bTime - aTime;
+      });
+
+      const seenUidSet = new Set(seen.map((item) => item.uid));
+      const notSeen = activeUsers
+        .filter((item) => !seenUidSet.has(item.uid))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, undefined, { sensitivity: 'base' }));
+
+      const activeSeenCount = seen.filter((item) => activeUidSet.has(item.uid)).length;
+      const totalActiveUsers = activeUsers.length;
+
+      res.status(200).json({
+        announcementId,
+        summary: {
+          totalActiveUsers,
+          seenCount: seen.length,
+          dismissedCount: seen.filter((item) => item.dontShowAgain).length,
+          notSeenCount: notSeen.length,
+          seenPercent: totalActiveUsers > 0 ? Math.round((activeSeenCount / totalActiveUsers) * 100) : 0,
+        },
+        seen,
+        notSeen,
+      });
+    } catch (error) {
+      console.error('getAnnouncementViews failed', error);
+      res.status(500).json({ error: error.message || 'Failed to load announcement views.' });
+    }
+  }),
+);

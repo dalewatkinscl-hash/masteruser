@@ -12,6 +12,7 @@ import ThemeToggle from '../components/ThemeToggle';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import DigitalClock from '../components/DigitalClock';
 import KudosWelcomeModal from '../components/KudosWelcomeModal';
+import PortalAnnouncementModal, { isAnnouncementTrackingOwner } from '../components/PortalAnnouncementModal';
 import CoinAwardToaster from '../components/CoinAwardToaster';
 import KawaiiDecor from '../components/KawaiiDecor';
 import RolePreviewToolbar from '../components/RolePreviewToolbar';
@@ -108,7 +109,7 @@ function DashboardShell() {
     return window.matchMedia('(min-width: 768px)').matches;
   });
 
-  const { user, setUser } = useAuth();
+  const { user, realUser, setUser } = useAuth();
   const { isKawaii } = useTheme();
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -159,6 +160,7 @@ function DashboardShell() {
   };
 
   const isAdmin = canManagePortalAccess(user);
+  const canSeeAnnouncementViews = isAnnouncementTrackingOwner(realUser || user);
   const canDirectory = canAccessHrDirectory(user);
   const canBasicDirectory = canViewBasicEmployeeDirectory(user);
   const canCases = canAccessHrCases(user);
@@ -222,6 +224,7 @@ function DashboardShell() {
   const isPortalMatrixActive = pathname.startsWith('/dashboard/portal-access');
   const isCaseNotifsActive = pathname.startsWith('/dashboard/hr/case-notifications');
   const isFunAdminActive = pathname.startsWith('/dashboard/fun-admin');
+  const isAnnouncementViewsActive = pathname.startsWith('/dashboard/announcement-views');
 
   const performanceEntryRoute = canAppraisals ? '/dashboard/hr/appraisals' : '/dashboard/hr/bonus-deductions';
 
@@ -584,6 +587,20 @@ function DashboardShell() {
               <GamepadIcon className="w-5 h-5 flex-shrink-0" />
               {showLabels && <span className="flex-1 text-left truncate">Fun Admin</span>}
             </button>
+
+            {canSeeAnnouncementViews && (
+              <button
+                type="button"
+                onClick={() => go('/dashboard/announcement-views')}
+                className={navClass(isAnnouncementViewsActive)}
+                title="Announcement Views"
+                aria-label="Announcement Views"
+                aria-current={isAnnouncementViewsActive ? 'page' : undefined}
+              >
+                <ClipboardCheckIcon className="w-5 h-5 flex-shrink-0" />
+                {showLabels && <span className="flex-1 text-left truncate">Announcement Views</span>}
+              </button>
+            )}
           </SidebarSection>
         )}
       </nav>
@@ -698,6 +715,7 @@ function DashboardShell() {
         <MobileBottomNav onOpenMenu={() => setSidebarOpen(true)} />
         <QuickSearchModal />
         <KudosWelcomeModal uid={user?.uid} />
+        <PortalAnnouncementModal uid={realUser?.uid || user?.uid} />
         <CoinAwardToaster />
       </div>
     </div>

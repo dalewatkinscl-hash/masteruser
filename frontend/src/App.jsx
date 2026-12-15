@@ -58,6 +58,7 @@ const BumpCardPage = lazyPage(() => import('./pages/BumpCardPage'));
 const BumpPromptPage = lazyPage(() => import('./pages/BumpPromptPage'));
 const EmergencyPhone = lazyPage(() => import('./pages/EmergencyPhone'));
 const FunAdmin = lazyPage(() => import('./pages/FunAdmin'));
+const AnnouncementViews = lazyPage(() => import('./pages/AnnouncementViews'));
 const RollCallLists = lazyPage(() => import('./pages/RollCallLists'));
 const RollCallListDetail = lazyPage(() => import('./pages/RollCallListDetail'));
 const Appraisals = lazyPage(() => import('./pages/Appraisals'));
@@ -316,6 +317,7 @@ export default function App() {
                   <Route path="portal-access" element={<ProtectedRoute requireAdmin><LazyPage><PortalAccessMatrix /></LazyPage></ProtectedRoute>} />
                   <Route path="nonograms" element={<ProtectedRoute requireAdmin><Navigate to="/dashboard/fun-admin?tab=nonograms" replace /></ProtectedRoute>} />
                   <Route path="fun-admin" element={<ProtectedRoute requireAdmin><LazyPage><FunAdmin /></LazyPage></ProtectedRoute>} />
+                  <Route path="announcement-views" element={<ProtectedRoute requireAdmin><LazyPage><AnnouncementViews /></LazyPage></ProtectedRoute>} />
                   <Route path="users" element={<Navigate to="/dashboard/hr/employees" replace />} />
                   <Route path="users/:uid" element={<Navigate to="/dashboard/hr/employees" replace />} />
                 </Route>

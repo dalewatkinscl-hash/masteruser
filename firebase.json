@@ -1073,6 +1073,16 @@
         "region": "europe-west2"
       },
       {
+        "source": "/api/recordAnnouncementView",
+        "function": "recordAnnouncementView",
+        "region": "europe-west2"
+      },
+      {
+        "source": "/api/getAnnouncementViews",
+        "function": "getAnnouncementViews",
+        "region": "europe-west2"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

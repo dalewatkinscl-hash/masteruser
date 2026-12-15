@@ -12,6 +12,7 @@
     "sync:walkaround": "node scripts/syncVmsWalkaround.js"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "cors": "^2.8.5",
     "docx": "^9.7.1",
     "firebase-admin": "^12.7.0",
