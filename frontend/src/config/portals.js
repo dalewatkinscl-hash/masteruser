@@ -464,6 +464,11 @@ export function formatPortalRole(role) {
   return String(role).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+export function hasAttendanceAdminPreview(user) {
+  const access = user?.portalsAccess || {};
+  return access.master_admin === 'admin' || access.attendance_app === 'admin';
+}
+
 /**
  * Resolve sorted list of external Country Lion portals the signed-in user can access.
  */
@@ -471,10 +476,17 @@ export function getAccessibleExternalPortals(user, t = null) {
   const access = user?.portalsAccess || {};
   return EXTERNAL_PORTALS
     .map((portal) => {
-      const rawRole = portal.key === 'mentoring_app'
-        ? (access.mentoring_app || access.mentor)
-        : access[portal.key];
-      const role = typeof rawRole === 'string' ? rawRole.trim() : '';
+      let role = '';
+      if (portal.key === 'attendance_app') {
+        if (!hasAttendanceAdminPreview(user)) return null;
+        const explicitRole = typeof access.attendance_app === 'string' ? access.attendance_app.trim() : '';
+        role = explicitRole || 'admin';
+      } else {
+        const rawRole = portal.key === 'mentoring_app'
+          ? (access.mentoring_app || access.mentor)
+          : access[portal.key];
+        role = typeof rawRole === 'string' ? rawRole.trim() : '';
+      }
       if (!role) return null;
       const translated = t && portal.labelKey ? t(portal.labelKey) : '';
       const label = translated && translated !== portal.labelKey ? translated : portal.label;

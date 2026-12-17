@@ -302,9 +302,11 @@ async function readJsonResponse(res) {
           <div className="card-body px-8 py-8">
             {/* ── Brand header ── */}
             <div className="flex items-center gap-4 mb-7">
-              <div className="flex-shrink-0 w-[52px] h-[52px] rounded-xl bg-cl-accent flex items-center justify-center shadow-cl-accent">
-                <ShieldIcon className="w-6 h-6 text-white" />
-              </div>
+              <img
+                src="/icons/lion-logo.png"
+                alt="Country Lion"
+                className="flex-shrink-0 w-[52px] h-[52px] rounded-xl object-cover shadow-md ring-1 ring-white/10"
+              />
               <div>
                 <h1 className="text-lg font-semibold text-cl-fg tracking-tight leading-none">
                   Country Lion

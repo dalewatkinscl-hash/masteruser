@@ -19,6 +19,12 @@ if (LEGACY_HOSTS.has(currentHost)) {
 
 startDeployRefreshWatcher();
 
+if (import.meta.env.PROD && !LEGACY_HOSTS.has(currentHost) && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

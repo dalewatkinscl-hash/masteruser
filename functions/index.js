@@ -1094,7 +1094,7 @@ function getEffectivePortalRole(profile, portal) {
     return explicitRole.trim();
   }
 
-  // Master admins implicitly get HR, CPC, Cases, and Vehicles admin access.
+  // Master admins implicitly get HR, CPC, Cases, Vehicles, and Attendance admin access.
   if (portal === 'hr_app' && profile?.portalsAccess?.master_admin === MASTER_ADMIN_ROLE) {
     return 'admin';
   }
@@ -1105,6 +1105,9 @@ function getEffectivePortalRole(profile, portal) {
     return 'admin';
   }
   if (portal === 'vehicles_app' && profile?.portalsAccess?.master_admin === MASTER_ADMIN_ROLE) {
+    return 'admin';
+  }
+  if (portal === 'attendance_app' && profile?.portalsAccess?.master_admin === MASTER_ADMIN_ROLE) {
     return 'admin';
   }
 
@@ -1129,6 +1132,9 @@ function buildEffectiveProfile(profile) {
   }
   if (!nextPortalsAccess.vehicles_app && profile?.portalsAccess?.master_admin === MASTER_ADMIN_ROLE) {
     nextPortalsAccess.vehicles_app = 'admin';
+  }
+  if (!nextPortalsAccess.attendance_app && profile?.portalsAccess?.master_admin === MASTER_ADMIN_ROLE) {
+    nextPortalsAccess.attendance_app = 'admin';
   }
 
   return {
@@ -2967,8 +2973,16 @@ exports.getMenuItems = onRequest(
 
       const effectiveProfile = buildEffectiveProfile(profile);
 
+      const isAttendanceAdmin =
+        effectiveProfile.portalsAccess?.master_admin === MASTER_ADMIN_ROLE ||
+        effectiveProfile.portalsAccess?.attendance_app === 'admin';
+
       const items = Object.entries(effectiveProfile.portalsAccess || {})
-        .filter(([, role]) => typeof role === 'string' && role.trim().length > 0)
+        .filter(([key, role]) => {
+          if (typeof role !== 'string' || role.trim().length === 0) return false;
+          if (key === 'attendance_app' && !isAttendanceAdmin) return false;
+          return true;
+        })
         .map(([key]) => PORTAL_APP_MAP[key])
         .filter(Boolean);
 
@@ -3145,7 +3159,8 @@ exports.getEmployeeProfiles = onRequest(
     const hasFullAccess = canViewAllEmployeeProfiles(session.profile, getEffectivePortalRole)
       || canManageCases(session.profile, getEffectivePortalRole);
     const hasBasicAccess = hasFeatureAccess(session.profile, 'basic_employee_directory')
-      || hasFeatureAccess(session.profile, 'prompt_bump_card');
+      || hasFeatureAccess(session.profile, 'prompt_bump_card')
+      || ['manager', 'admin', 'ops'].includes(getEffectivePortalRole(session.profile, 'attendance_app'));
 
     if (!hasFullAccess && !hasBasicAccess) {
       res.status(403).json({ error: 'Insufficient access to view employee profiles.' });
@@ -3177,6 +3192,9 @@ exports.getEmployeeProfiles = onRequest(
           employeeProfile: {
             jobRole: data.employeeProfile?.jobRole || '',
             department: data.employeeProfile?.department || '',
+            drivingStaff:
+              data.employeeProfile?.drivingStaff === true ||
+              data.employeeProfile?.isDriver === true,
           },
         }))
         .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));

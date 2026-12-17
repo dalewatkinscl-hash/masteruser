@@ -3,9 +3,14 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortalShell } from '../context/PortalShellContext';
-import { getAccessibleExternalPortals, groupExternalPortalsByCategory } from '../config/portals';
+import {
+  getAccessibleExternalPortals,
+  groupExternalPortalsByCategory,
+  hasAttendanceAdminPreview,
+} from '../config/portals';
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
 import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
+import AttendanceSummaryCard from '../components/AttendanceSummaryCard';
 import RollCallBanner from '../components/RollCallBanner';
 import SubmitBumpCardCta from '../components/SubmitBumpCardCta';
 import {
@@ -64,6 +69,7 @@ export default function MyHub() {
     [externalPortals],
   );
   const isCasesManager = canManagePeopleCases(user);
+  const showAttendancePreview = hasAttendanceAdminPreview(user);
   const firstName = (user?.fullName || user?.email || 'there').trim().split(/\s+/)[0];
   const jobTitle = user?.employeeProfile?.jobRole || user?.employeeProfile?.jobTitle || '';
   const department = user?.employeeProfile?.department || '';
@@ -158,6 +164,8 @@ export default function MyHub() {
       {/* Main 2-column Hub Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6 min-w-0">
+          {showAttendancePreview && <AttendanceSummaryCard user={user} />}
+
           {/* Emergency On-Call Card */}
           <section className="cl-card p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
