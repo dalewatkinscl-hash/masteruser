@@ -275,7 +275,12 @@ export async function submitAttendanceClock({ token, type, user }) {
   };
 }
 
-export async function saveAttendanceLateReason({ irregularityId, expectedEventId, reason }) {
+export async function saveAttendanceLateReason({
+  irregularityId,
+  expectedEventId,
+  reason,
+  fallbackMeta = null,
+}) {
   const trimmed = String(reason || '').trim();
   if (!trimmed) {
     throw new Error('Please enter a reason for the late clock-in.');
@@ -291,6 +296,24 @@ export async function saveAttendanceLateReason({ irregularityId, expectedEventId
       targetId = snap.docs[0].id;
     }
   }
+  if (!targetId && fallbackMeta?.uid) {
+    const fallbackEventId =
+      expectedEventId || `manual_${fallbackMeta.clockingId || Date.now()}`;
+    targetId = await ensureIrregularity(db, {
+      uid: fallbackMeta.uid,
+      expectedEventId: fallbackEventId,
+      kind: 'late',
+      displayName: fallbackMeta.displayName || '',
+      expectedAt: fallbackMeta.expectedAt
+        ? Timestamp.fromDate(new Date(fallbackMeta.expectedAt))
+        : null,
+      actualAt: fallbackMeta.actualAt
+        ? Timestamp.fromDate(new Date(fallbackMeta.actualAt))
+        : null,
+      eventType: fallbackMeta.eventType || '',
+      clockingId: fallbackMeta.clockingId || '',
+    });
+  }
   if (!targetId) {
     throw new Error('Could not locate the irregularity record yet.');
   }
@@ -298,4 +321,5 @@ export async function saveAttendanceLateReason({ irregularityId, expectedEventId
     employeeComment: trimmed,
     updatedAt: new Date(),
   });
+  return { id: targetId, employeeComment: trimmed };
 }

@@ -12,6 +12,7 @@ const TITLE_MAP = [
   { test: (p) => p.startsWith('/dashboard/hub/suggestions'), title: 'Suggestions · Company Hub' },
   { test: (p) => p.startsWith('/dashboard/hub/kudos'), title: 'Kudos · Company Hub' },
   { test: (p) => p.startsWith('/dashboard/hub'), title: 'Company Hub' },
+  { test: (p) => p.startsWith('/dashboard/fun/chess'), title: 'Chess · Fun & Arcade' },
   { test: (p) => p.startsWith('/dashboard/fun/coach-capitalist'), title: 'Coach Capitalist · Fun & Arcade' },
   { test: (p) => p.startsWith('/dashboard/fun/country-holes'), title: 'Country Holes · Fun & Arcade' },
   { test: (p) => p.startsWith('/dashboard/fun/leaderboards'), title: 'Leaderboards · Fun & Arcade' },

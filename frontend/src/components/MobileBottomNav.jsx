@@ -17,6 +17,7 @@ export default function MobileBottomNav({ onOpenMenu }) {
     canSeeSuggestionBadge,
     newSuggestionCount,
     unansweredRollCallCount,
+    chessActionCount,
   } = usePortalShell();
 
   const items = [
@@ -50,7 +51,7 @@ export default function MobileBottomNav({ onOpenMenu }) {
       to: '/dashboard/fun/daily',
       active: pathname.startsWith('/dashboard/fun'),
       icon: GamepadIcon,
-      dot: '',
+      dot: chessActionCount > 0 ? 'bg-amber-400' : '',
     },
   ];
 

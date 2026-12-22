@@ -3,6 +3,11 @@
 const { toYmdInt } = require('./dateRange');
 const { readRedshiftConfigFromEnv } = require('./redshiftConfig');
 const { withRedshift } = require('./redshiftClient');
+const {
+  isFerdiaApiConfigured,
+  londonDateIso,
+  fetchFerdiaDaySnapshot,
+} = require('./ferdiaApiClient');
 
 const WORKSHEET_CACHE = new Map();
 const CACHE_TTL_MS = 2 * 60 * 1000;
@@ -1037,28 +1042,330 @@ function buildScreenshotPresetWorksheet(dateIso = '2024-11-13') {
   };
 }
 
+function subtractDaysIso(dateIso, days) {
+  const m = String(dateIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return dateIso;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - days));
+  return dt.toISOString().slice(0, 10);
+}
+
 /**
- * Fetch live Coach Manager daily work sheet from Redshift for a given YYYY-MM-DD date.
+ * Fetch live Coach Manager daily work sheet directly from the TEQ / Ferdia Public API.
+ */
+async function fetchWorksheetFromFerdiaApi(dateIso) {
+  const snapshot = await fetchFerdiaDaySnapshot(dateIso, {
+    concurrency: 16,
+    includeUnassignedDetails: true,
+    includeCustomers: true,
+  });
+
+  const usedInitials = new Map();
+  const driverByEmpId = new Map();
+
+  const activeDrivers = [...snapshot.employees]
+    .filter((e) => e && e.active !== false)
+    .sort((a, b) =>
+      String(a.first_name || '').localeCompare(String(b.first_name || ''))
+      || String(a.last_name || '').localeCompare(String(b.last_name || '')),
+    );
+
+  for (const d of activeDrivers) {
+    const fullName = `${String(d.first_name || '').trim()} ${String(d.last_name || '').trim()}`.trim();
+    if (!fullName) continue;
+    const empKey = String(d.id);
+    const initial = computeDriverInitial(d.first_name, d.last_name, d.employeeNumber, usedInitials);
+    const absences = snapshot.absencesByEmpId.get(empKey) || [];
+    const absenceLabel = absences
+      .map((a) => String(a.category || a.entryType || 'Absence').trim())
+      .filter(Boolean)
+      .join(', ');
+
+    driverByEmpId.set(empKey, {
+      empId: Number(d.id) || empKey,
+      driverId: initial,
+      driverName: fullName,
+      driverType: 'Driver',
+      partTime: false,
+      secondary: false,
+      hasWarning: false,
+      base: 'Northampton',
+      logEntry: absenceLabel || 'Lunch',
+      comment: absenceLabel ? `Absent: ${absenceLabel}` : 'Office',
+    });
+  }
+
+  const garageById = new Map();
+  for (const g of snapshot.garages || []) {
+    if (g && g.id !== undefined && g.id !== null) {
+      garageById.set(String(g.id), String(g.name || '').trim());
+    }
+  }
+
+  const vehicleByVehId = new Map();
+  const activeVehicles = [...snapshot.vehicles]
+    .filter((v) => v && v.active !== false)
+    .sort((a, b) =>
+      String(a.licenseplate || a.vehicleName || '').localeCompare(String(b.licenseplate || b.vehicleName || '')),
+    );
+
+  activeVehicles.forEach((v, idx) => {
+    const vehKey = String(v.id);
+    const vehCode = formatCoachManagerVehicleId(v.vehicleName, v.licenseplate, v.id, idx);
+    const cap = Number(v.numberOfSeats) || 53;
+    const garageName = v.garageId ? garageById.get(String(v.garageId)) || 'Northampton' : 'Northampton';
+    vehicleByVehId.set(vehKey, {
+      vehDbId: Number(v.id) || vehKey,
+      vehicleId: vehCode,
+      licensePlate: String(v.licenseplate || '').trim(),
+      vehicleName: String(v.vehicleName || '').trim(),
+      vehicleType: mapShortVehicleType(v.vehicleCategory || '', cap),
+      seats: cap,
+      base: garageName || 'Northampton',
+      hasWorkshopFlag: false,
+      statusColor: 'white',
+    });
+  });
+
+  const mappedTrips = snapshot.trips.map((t, idx) => {
+    const drvKey = t.driverId ? String(t.driverId) : '';
+    let drv = drvKey ? driverByEmpId.get(drvKey) : null;
+    if (!drv && t.driverName) {
+      const parts = t.driverName.split(/\s+/).filter(Boolean);
+      const first = parts[0] || '';
+      const last = parts.slice(1).join(' ');
+      const initial = computeDriverInitial(first, last, t.driverNumber, usedInitials);
+      drv = {
+        empId: Number(drvKey) || drvKey || 0,
+        driverId: initial,
+        driverName: t.driverName,
+        driverType: 'Driver',
+        partTime: false,
+        secondary: false,
+        hasWarning: false,
+        base: t.garageName || 'Northampton',
+        logEntry: 'Lunch',
+        comment: 'Office',
+      };
+      if (drvKey) driverByEmpId.set(drvKey, drv);
+    }
+    const driverId = drv ? drv.driverId : 'UNALLOC';
+    const driverName = drv ? drv.driverName : 'Unallocated';
+
+    const vehKey = t.vehicleId ? String(t.vehicleId) : '';
+    let veh = vehKey ? vehicleByVehId.get(vehKey) : null;
+    if (!veh && (t.vehicleName || t.licensePlate)) {
+      const cap = Number(t.vehicleSeats) || Number(t.pax) || 53;
+      veh = {
+        vehDbId: Number(vehKey) || vehKey || 0,
+        vehicleId: formatCoachManagerVehicleId(t.vehicleName, t.licensePlate, t.vehicleId, idx),
+        licensePlate: String(t.licensePlate || '').trim(),
+        vehicleName: String(t.vehicleName || '').trim(),
+        vehicleType: mapShortVehicleType(t.vehicleCategory || '', cap),
+        seats: cap,
+        base: t.garageName || 'Northampton',
+        hasWorkshopFlag: false,
+        statusColor: 'white',
+      };
+      if (vehKey) vehicleByVehId.set(vehKey, veh);
+    }
+
+    const seats = veh ? veh.seats : Number(t.vehicleSeats) || Number(t.pax) || 53;
+    const vehicleType = veh ? veh.vehicleType : mapShortVehicleType(t.vehicleCategory || '', seats);
+    const vehicleId = veh ? veh.vehicleId : 'UNALLOC';
+
+    const compatRow = {
+      trip_type: t.kind === 'fixed' ? 'Fixed' : 'Normal',
+      description: t.description,
+      a_location_name: t.aLocationName,
+      b_location_name: t.bLocationName,
+      c_location_name: t.cLocationName,
+      d_location_name: t.dLocationName,
+      client_name: t.customerName,
+      client_category: t.customerCategory,
+    };
+
+    const { pickupPoint, destination } = extractRouteEndpoints(compatRow, []);
+    const { bookingType, rowColor } = classifyBookingStyle(compatRow, pickupPoint, destination);
+
+    const start = t.startUk || t.pickupUk || '00:00';
+    const pickup = t.pickupUk || start || '00:00';
+    const arrival = t.endUk || pickup || '00:00';
+    const leave = arrival;
+    const finish = arrival;
+    const isSingle = t.kind === 'fixed' || arrival === pickup;
+
+    const viaLines = (t.viaPoints || [])
+      .map((vp) => shortenLocation(vp?.location?.googleFormattedAddress || vp?.location?.address?.address1 || ''))
+      .filter(Boolean);
+    const pickupInstructions = [
+      `${pickup} Depart ${pickupPoint}`,
+      ...(t.aLocationName ? [`Base: ${shortenLocation(t.aLocationName)}`] : []),
+      ...(viaLines.length ? [`Via: ${viaLines.join(' → ')}`] : []),
+    ].join('\n');
+    const destinationInstructions = [
+      `${arrival} Arrive ${destination}`,
+      ...(t.commentsFromHQ ? [`Note: ${t.commentsFromHQ}`] : []),
+    ].join('\n');
+
+    return {
+      id: String(t.id),
+      bookingId: String(t.tripCode || t.id),
+      bookingType,
+      isContract: t.kind === 'fixed',
+      isPrivateHire: t.kind !== 'fixed',
+      isProvisional: t.status === 'planning' || t.status === 'waiting',
+      status: ['closed', 'done', 'accepted', 'confirmed'].includes(t.status) ? 'confirmed' : 'waiting',
+      hasMagnifier: (t.viaPoints || []).length > 0 || t.kind !== 'fixed',
+      track: '',
+      start,
+      pickup,
+      pickupPoint,
+      destination,
+      arrival,
+      leave,
+      back: isSingle ? '' : leave,
+      finish,
+      single: isSingle,
+      stay: !isSingle,
+      seats,
+      pax: Number(t.pax) || seats,
+      vehicleType,
+      vehicleId,
+      licensePlate: veh?.licensePlate || t.licensePlate || '',
+      driverType: 'Driver',
+      driverId,
+      driverName,
+      base: t.garageName || veh?.base || 'Northampton',
+      clientId: t.customerNumber ? `CL${t.customerNumber}` : (t.customerId ? `C${t.customerId}` : 'GEN001'),
+      clientContact: t.contactPerson || '',
+      clientCompany: t.customerName || (t.kind === 'fixed' ? 'Contract Run' : 'Country Lion Client'),
+      accountBalance: '£0.00',
+      pickupInstructions,
+      destinationInstructions,
+      rowColor,
+      logEntry: drv?.logEntry || 'Lunch',
+      comment: t.commentsToDriver || drv?.comment || 'Office',
+    };
+  });
+
+  mappedTrips.sort((a, b) => {
+    if (a.driverId === 'UNALLOC' && b.driverId !== 'UNALLOC') return 1;
+    if (b.driverId === 'UNALLOC' && a.driverId !== 'UNALLOC') return -1;
+    const cmp = a.driverId.localeCompare(b.driverId, 'en', { sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+    return a.start.localeCompare(b.start);
+  });
+
+  const vehCounts = new Map();
+  const drvCounts = new Map();
+  for (const t of mappedTrips) {
+    if (t.vehicleId && t.vehicleId !== 'UNALLOC') {
+      vehCounts.set(t.vehicleId, (vehCounts.get(t.vehicleId) || 0) + 1);
+    }
+    if (t.driverId && t.driverId !== 'UNALLOC') {
+      drvCounts.set(t.driverId, (drvCounts.get(t.driverId) || 0) + 1);
+    }
+  }
+
+  const vehiclesList = [...vehicleByVehId.values()]
+    .map((v) => {
+      const count = vehCounts.get(v.vehicleId) || 0;
+      return {
+        ...v,
+        tripCount: count,
+        statusColor: v.hasWorkshopFlag ? 'yellow' : count > 0 ? 'white' : 'purple',
+      };
+    })
+    .sort((a, b) => a.vehicleId.localeCompare(b.vehicleId, 'en', { numeric: true }));
+
+  const driversList = [...driverByEmpId.values()]
+    .map((d) => {
+      const count = drvCounts.get(d.driverId) || 0;
+      return {
+        ...d,
+        tripCount: count,
+        statusColor: count > 0 ? 'orange' : 'white',
+      };
+    })
+    .sort((a, b) => a.driverId.localeCompare(b.driverId, 'en', { sensitivity: 'base' }));
+
+  const basesSet = new Set(['All']);
+  const bookingTypesSet = new Set(['All']);
+  const vehicleTypesSet = new Set(['All']);
+  const seatSet = new Set(['All']);
+
+  for (const t of mappedTrips) {
+    if (t.base) basesSet.add(t.base);
+    if (t.bookingType) bookingTypesSet.add(t.bookingType);
+    if (t.vehicleType) vehicleTypesSet.add(t.vehicleType);
+    if (t.seats) seatSet.add(String(t.seats));
+  }
+
+  return {
+    date: dateIso,
+    displayDate: toUkDate(dateIso),
+    source: 'ferdia_api',
+    totalRecords: mappedTrips.length,
+    totalVehicles: vehiclesList.length,
+    totalDrivers: driversList.length,
+    bases: [...basesSet],
+    bookingTypes: [...bookingTypesSet],
+    vehicleTypes: [...vehicleTypesSet],
+    driverTypes: ['All', 'Driver', 'Office'],
+    seatOptions: [...seatSet].sort((a, b) => (a === 'All' ? -1 : Number(a) - Number(b))),
+    trips: mappedTrips,
+    vehicles: vehiclesList,
+    drivers: driversList,
+  };
+}
+
+/**
+ * Fetch live Coach Manager daily work sheet.
+ * Uses the real-time Ferdia Public API for recent/today/upcoming dates,
+ * with automatic fallback to Redshift (and Redshift for older historical dates).
  */
 async function getCoachManagerWorksheet(rawDate, forceRefresh = false) {
   const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(String(rawDate || '').trim())
     ? String(rawDate).trim()
-    : new Date().toISOString().slice(0, 10);
+    : londonDateIso();
 
   // If the user selects the exact screenshot date 2024-11-13, return the screenshot preset
   if (dateIso === '2024-11-13') {
     return buildScreenshotPresetWorksheet('2024-11-13');
   }
 
-  const config = readRedshiftConfigFromEnv();
-  if (!config) {
-    return buildScreenshotPresetWorksheet(dateIso);
-  }
-
   const cacheKey = `cm_sheet::${dateIso}`;
   const cached = WORKSHEET_CACHE.get(cacheKey);
   if (!forceRefresh && cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return cached.data;
+  }
+
+  const todayIso = londonDateIso();
+  const apiCutoffIso = subtractDaysIso(todayIso, 2);
+  const preferFerdiaApi = isFerdiaApiConfigured() && dateIso >= apiCutoffIso;
+
+  if (preferFerdiaApi) {
+    try {
+      const apiPayload = await fetchWorksheetFromFerdiaApi(dateIso);
+      WORKSHEET_CACHE.set(cacheKey, { timestamp: Date.now(), data: apiPayload });
+      return apiPayload;
+    } catch (apiErr) {
+      console.warn('[coachManagerService] Ferdia API failed, falling back to Redshift:', apiErr.message || apiErr);
+    }
+  }
+
+  const config = readRedshiftConfigFromEnv();
+  if (!config) {
+    if (!preferFerdiaApi && isFerdiaApiConfigured()) {
+      try {
+        const apiPayload = await fetchWorksheetFromFerdiaApi(dateIso);
+        WORKSHEET_CACHE.set(cacheKey, { timestamp: Date.now(), data: apiPayload });
+        return apiPayload;
+      } catch (apiErr) {
+        console.warn('[coachManagerService] Ferdia API fallback failed:', apiErr.message || apiErr);
+      }
+    }
+    return buildScreenshotPresetWorksheet(dateIso);
   }
 
   const ymd = toYmdInt(dateIso);
@@ -1461,5 +1768,6 @@ async function getCoachManagerWorksheet(rawDate, forceRefresh = false) {
 
 module.exports = {
   getCoachManagerWorksheet,
+  fetchWorksheetFromFerdiaApi,
   buildScreenshotPresetWorksheet,
 };

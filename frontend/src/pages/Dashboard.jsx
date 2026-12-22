@@ -121,6 +121,8 @@ function DashboardShell() {
     hasManagedStaff,
     unansweredRollCallCount,
     respondedRollCallCount,
+    chessActionCount,
+    chessSummary,
     setQuickSearchOpen,
   } = usePortalShell();
 
@@ -396,12 +398,25 @@ function DashboardShell() {
             type="button"
             onClick={() => go('/dashboard/fun/daily')}
             className={navClass(isFunActive)}
-            title={t('nav.funArcade') || 'Fun & Arcade'}
+            title={
+              chessActionCount > 0
+                ? `${t('nav.funArcade') || 'Fun & Arcade'} — ${chessActionCount} chess notification${chessActionCount === 1 ? '' : 's'} (${chessSummary?.counts?.incomingInvites || 0} invite${(chessSummary?.counts?.incomingInvites || 0) === 1 ? '' : 's'}, ${chessSummary?.counts?.yourTurn || 0} turn${(chessSummary?.counts?.yourTurn || 0) === 1 ? '' : 's'})`
+                : (t('nav.funArcade') || 'Fun & Arcade')
+            }
             aria-label={t('nav.funArcade') || 'Fun & Arcade'}
             aria-current={isFunActive ? 'page' : undefined}
           >
             <GamepadIcon className="w-5 h-5 flex-shrink-0" />
             {showLabels && <span className="flex-1 text-left truncate">{t('nav.funArcade') || 'Fun & Arcade'}</span>}
+            {chessActionCount > 0 && (
+              showLabels ? (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none">
+                  {chessActionCount}
+                </span>
+              ) : (
+                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+              )
+            )}
           </button>
         </div>
 

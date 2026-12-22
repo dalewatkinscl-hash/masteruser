@@ -2,12 +2,14 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { usePortalShellOptional } from '../context/PortalShellContext';
 import { canManagePortalAccess } from '../utils/portalAccess';
 import { SHOW_COACH_CAPITALIST, SHOW_COUNTRY_HOLES } from '../utils/featureFlags';
 import FunErrorBoundary from '../components/FunErrorBoundary';
 import PageSpinner from '../components/PageSpinner';
 
 const EmployeeFunPanel = lazy(() => import('../components/EmployeeFunPanel'));
+const ChessPanel = lazy(() => import('../components/ChessPanel'));
 const CoachCapitalistPanel = lazy(() => import('../components/CoachCapitalistPanel'));
 const CountryHolesDailyPanel = lazy(() =>
   import('../components/CountryHolesPanel').then((m) => ({ default: m.CountryHolesDailyPanel })),
@@ -18,10 +20,13 @@ const PollsPanel = lazy(() => import('../components/PollsPanel'));
 export default function FunHub() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const shell = usePortalShellOptional();
   const isAdmin = canManagePortalAccess(user);
+  const chessActionCount = shell?.chessActionCount ?? 0;
 
   const tabs = [
     { id: 'daily', label: 'Daily Games', to: '/dashboard/fun/daily' },
+    { id: 'chess', label: 'Chess', to: '/dashboard/fun/chess', waitingCount: chessActionCount },
     !user?.coachCapitalistBlocked && SHOW_COACH_CAPITALIST && {
       id: 'coach-capitalist',
       label: t('tabs.coachCapitalist') || 'Coach Capitalist',
@@ -46,7 +51,7 @@ export default function FunHub() {
           <div>
             <h1 className="text-2xl font-bold text-cl-fg tracking-tight">Fun &amp; Arcade</h1>
             <p className="text-sm text-cl-muted mt-1">
-              Weekday daily puzzles, wallet, and leaderboards.
+              Weekday daily puzzles, turn-based chess, wallet, and leaderboards.
             </p>
           </div>
           {isAdmin && (
@@ -81,7 +86,7 @@ export default function FunHub() {
                   {tab.waitingCount > 0 && (
                     <span
                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none"
-                      title={`${tab.waitingCount} multiplayer game awaiting a 2nd player`}
+                      title={`${tab.waitingCount} action${tab.waitingCount === 1 ? '' : 's'} waiting`}
                     >
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
                       {tab.waitingCount}
@@ -119,6 +124,22 @@ export default function FunHub() {
                         <PollsPanel compact />
                       </div>
                     </aside>
+                  </div>
+                )}
+              />
+              <Route
+                path="chess"
+                element={(
+                  <div className="w-full max-w-5xl mx-auto px-3 sm:px-6">
+                    <ChessPanel currentUserUid={user?.uid} />
+                  </div>
+                )}
+              />
+              <Route
+                path="chess/:gameId"
+                element={(
+                  <div className="w-full max-w-5xl mx-auto px-3 sm:px-6">
+                    <ChessPanel currentUserUid={user?.uid} />
                   </div>
                 )}
               />

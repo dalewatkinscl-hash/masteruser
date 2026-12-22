@@ -410,6 +410,11 @@
         "region": "europe-west2"
       },
       {
+        "source": "/api/recordAttendanceBonusDeduction",
+        "function": "recordAttendanceBonusDeduction",
+        "region": "europe-west2"
+      },
+      {
         "source": "/api/getSharePointDisciplinaryPath",
         "function": "getSharePointDisciplinaryPath",
         "region": "europe-west2"
@@ -1087,6 +1092,11 @@
       {
         "source": "/api/probation/**",
         "function": "probationApi",
+        "region": "europe-west2"
+      },
+      {
+        "source": "/api/chess/**",
+        "function": "chessApi",
         "region": "europe-west2"
       },
       {

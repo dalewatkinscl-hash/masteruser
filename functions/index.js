@@ -60,6 +60,7 @@ const { createRollCallListsApi } = require('./rollCallLists');
 const { createMultiplayerHandlers } = require('./multiplayer');
 const { createAppraisalsApi } = require('./appraisals');
 const { createProbationApi, runProbationReminders } = require('./probation');
+const { createChessApi } = require('./chess');
 const { createHrDashboardSummaryApi } = require('./hrDashboardSummary');
 const { canManageCases } = require('./peopleCases');
 const {
@@ -390,6 +391,8 @@ const redshiftDatabase = defineSecret('REDSHIFT_DATABASE');
 const redshiftUser = defineSecret('REDSHIFT_USER');
 const redshiftPassword = defineSecret('REDSHIFT_PASSWORD');
 const redshiftCustomer = defineSecret('REDSHIFT_CUSTOMER');
+const ferdiaClientId = defineSecret('FERDIA_CLIENT_ID');
+const ferdiaClientSecret = defineSecret('FERDIA_CLIENT_SECRET');
 const hrNotificationEmail = defineString('HR_NOTIFICATION_EMAIL', {
   default: 'hradmin@countrylion.co.uk',
 });
@@ -400,6 +403,8 @@ const FINANCE_REPORTS_SECRETS = [
   redshiftUser,
   redshiftPassword,
   redshiftCustomer,
+  ferdiaClientId,
+  ferdiaClientSecret,
 ];
 
 function applyRedshiftSecretsToEnv() {
@@ -412,6 +417,8 @@ function applyRedshiftSecretsToEnv() {
     ['REDSHIFT_USER', redshiftUser],
     ['REDSHIFT_PASSWORD', redshiftPassword],
     ['REDSHIFT_CUSTOMER', redshiftCustomer],
+    ['FERDIA_CLIENT_ID', ferdiaClientId],
+    ['FERDIA_CLIENT_SECRET', ferdiaClientSecret],
   ];
   for (const [key, secret] of pairs) {
     try {
@@ -1471,6 +1478,14 @@ async function provisionHolidaysUser({ uid, email, fullName, role, profile }) {
           proRataBase: employeeProfile.proRataBase || '',
           fte: Number(employeeProfile.fte || 0),
           termTimeWeeks: Number(employeeProfile.termTimeWeeks || 0),
+          termTimeDaysPerWeek:
+            employeeProfile.termTimeDaysPerWeek !== undefined && employeeProfile.termTimeDaysPerWeek !== null && employeeProfile.termTimeDaysPerWeek !== ''
+              ? Number(employeeProfile.termTimeDaysPerWeek)
+              : null,
+          termTimeReservedDays:
+            employeeProfile.termTimeReservedDays !== undefined && employeeProfile.termTimeReservedDays !== null && employeeProfile.termTimeReservedDays !== ''
+              ? Number(employeeProfile.termTimeReservedDays)
+              : null,
           holidaySchemeId: employeeProfile.holidaySchemeId || '',
           carryOverDays: Number(employeeProfile.carryOverDays || 0),
           bankInLieuBalance: Number(employeeProfile.bankInLieuBalance || 0),
@@ -2402,6 +2417,8 @@ exports.getUsersForHolidaysSync = onRequest(
               isDriver: employeeProfile.isDriver === true,
               canDrive: employeeProfile.canDrive === true,
               drivingStaff: employeeProfile.drivingStaff === true || employeeProfile.isDriver === true,
+              ferdiaEmployeeId: employeeProfile.ferdiaEmployeeId || '',
+              ferdiaEmployeeName: employeeProfile.ferdiaEmployeeName || '',
               startDate: employeeProfile.startDate || employeeProfile.hireDate || '',
               contractType: employeeProfile.contractType || '',
               hoursPerWeek: Number(employeeProfile.hoursPerWeek || 0),
@@ -2410,6 +2427,14 @@ exports.getUsersForHolidaysSync = onRequest(
               proRataBase: employeeProfile.proRataBase || '',
               fte: Number(employeeProfile.fte || 0),
               termTimeWeeks: Number(employeeProfile.termTimeWeeks || 0),
+              termTimeDaysPerWeek:
+                employeeProfile.termTimeDaysPerWeek !== undefined && employeeProfile.termTimeDaysPerWeek !== null && employeeProfile.termTimeDaysPerWeek !== ''
+                  ? Number(employeeProfile.termTimeDaysPerWeek)
+                  : null,
+              termTimeReservedDays:
+                employeeProfile.termTimeReservedDays !== undefined && employeeProfile.termTimeReservedDays !== null && employeeProfile.termTimeReservedDays !== ''
+                  ? Number(employeeProfile.termTimeReservedDays)
+                  : null,
               holidaySchemeId: employeeProfile.holidaySchemeId || '',
               carryOverDays: Number(employeeProfile.carryOverDays || 0),
               bankInLieuBalance: Number(employeeProfile.bankInLieuBalance || 0),
@@ -3195,6 +3220,12 @@ exports.getEmployeeProfiles = onRequest(
             drivingStaff:
               data.employeeProfile?.drivingStaff === true ||
               data.employeeProfile?.isDriver === true,
+            ferdiaEmployeeId: data.employeeProfile?.ferdiaEmployeeId || '',
+            ferdiaEmployeeName: data.employeeProfile?.ferdiaEmployeeName || '',
+            lineManagerId: data.employeeProfile?.lineManagerId || '',
+            lineManagerName: data.employeeProfile?.lineManagerName || '',
+            managerUid: data.employeeProfile?.managerUid || '',
+            managerName: data.employeeProfile?.managerName || '',
           },
         }))
         .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
@@ -4502,6 +4533,156 @@ exports.reviewAttendanceIncident = onRequest(
   }),
 );
 
+// POST → record an attendance irregularity as a £10 bonus deduction in bonus_absence_deductions.
+exports.recordAttendanceBonusDeduction = onRequest(
+  { region: 'europe-west2' },
+  withCors(async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+
+    const session = await getVerifiedSessionUser(req);
+    if (!session) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+
+    const attendanceRole = getEffectivePortalRole(session.profile, 'attendance_app');
+    const allowed = ['manager', 'admin'].includes(attendanceRole)
+      || canViewAllEmployeeProfiles(session.profile, getEffectivePortalRole);
+    if (!allowed) {
+      res.status(403).json({ error: 'Insufficient access to record bonus deductions.' });
+      return;
+    }
+
+    const irregularityId = toTrimmedString(req.body?.irregularityId);
+    const employeeUid = toTrimmedString(req.body?.employeeUid);
+    const kindRaw = toTrimmedString(req.body?.kind).toLowerCase();
+    const kind = ['late', 'missed', 'early_out'].includes(kindRaw) ? kindRaw : 'late';
+    const eventType = toTrimmedString(req.body?.eventType).toLowerCase();
+    const rawDate = toTrimmedString(req.body?.eventDate);
+    const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+      ? rawDate
+      : new Date().toISOString().slice(0, 10);
+    const minutesLate = Number(req.body?.minutesLate);
+    const managerNote = toTrimmedString(req.body?.managerNote);
+    const employeeComment = toTrimmedString(req.body?.employeeComment);
+    const requestedAmount = Number(req.body?.amount);
+    const amount = Number.isFinite(requestedAmount) && requestedAmount > 0
+      ? Math.round(requestedAmount * 100) / 100
+      : 10;
+
+    if (!irregularityId || !employeeUid) {
+      res.status(400).json({ error: 'irregularityId and employeeUid are required.' });
+      return;
+    }
+
+    try {
+      const {
+        listBonusPaymentRuns,
+        listActiveBonusPaymentRuns,
+      } = require('./bonusPaymentRuns');
+
+      const [paymentRuns, employee] = await Promise.all([
+        listBonusPaymentRuns(db),
+        getUserProfile(employeeUid),
+      ]);
+
+      let selectedRun = paymentRuns.find((run) => (
+        run.calculationFrom && run.calculationTo
+        && run.calculationFrom <= eventDate
+        && eventDate <= run.calculationTo
+      )) || null;
+      if (!selectedRun) {
+        const activeRuns = await listActiveBonusPaymentRuns(db, eventDate);
+        selectedRun = activeRuns[0] || paymentRuns[0] || null;
+      }
+      if (!selectedRun) {
+        res.status(400).json({ error: 'No bonus payment run found to attach this deduction.' });
+        return;
+      }
+
+      let disciplinaryReason = 'Lateness';
+      let latenessType = 'Late Clock-In';
+      if (kind === 'missed') {
+        disciplinaryReason = 'Missed Clocks';
+        latenessType = eventType === 'shift_end' ? 'Missing Clock-Out' : 'Missed Clock';
+      } else if (kind === 'early_out') {
+        disciplinaryReason = 'Lateness';
+        latenessType = 'Early Clock Out';
+      }
+
+      const employeeNameSnapshot =
+        toTrimmedString(employee?.fullName)
+        || toTrimmedString(req.body?.employeeName)
+        || toTrimmedString(employee?.email)
+        || employeeUid;
+
+      let reasonText = latenessType;
+      if (kind === 'late' && Number.isFinite(minutesLate) && minutesLate > 0) {
+        reasonText += ` (${Math.round(minutesLate)}m late)`;
+      } else if (kind === 'early_out' && Number.isFinite(minutesLate) && minutesLate > 0) {
+        reasonText += ` (${Math.round(minutesLate)}m early)`;
+      }
+      const noteText = managerNote || employeeComment;
+      if (noteText) {
+        reasonText += ` — ${noteText.slice(0, 160)}`;
+      }
+
+      const deductionId = `att_${irregularityId}`;
+      const docRef = db.collection('bonus_absence_deductions').doc(deductionId);
+      const existingSnap = await docRef.get();
+      const nowIso = new Date().toISOString();
+
+      await docRef.set({
+        employeeUid,
+        employeeNameSnapshot,
+        sharePointName: employeeNameSnapshot,
+        sharePointItemId: '',
+        outcomePreset: 'lateness',
+        recordType: 'lateness',
+        disciplinaryType: 'Record of Lateness',
+        disciplinaryReason,
+        latenessType,
+        warningLabel: latenessType,
+        reason: reasonText,
+        title: 'Record of Lateness',
+        amount,
+        currency: 'GBP',
+        countsTowardPayment: true,
+        eventDate,
+        absenceDate: eventDate,
+        paymentRunId: selectedRun.id,
+        paymentRunName: selectedRun.name || '',
+        paymentDate: selectedRun.paymentDate || '',
+        calculationFrom: selectedRun.calculationFrom || '',
+        calculationTo: selectedRun.calculationTo || '',
+        source: 'attendance_irregularity',
+        attendanceIrregularityId: irregularityId,
+        managerNote,
+        employeeComment,
+        recordedByUid: session.profile.uid || '',
+        recordedByName: session.profile.fullName || session.profile.email || '',
+        createdAt: existingSnap.exists ? (existingSnap.data()?.createdAt || nowIso) : nowIso,
+        updatedAt: nowIso,
+      }, { merge: true });
+
+      res.status(200).json({
+        ok: true,
+        deductionId,
+        amount,
+        paymentRunId: selectedRun.id,
+        paymentRunName: selectedRun.name || '',
+        paymentDate: selectedRun.paymentDate || '',
+      });
+    } catch (error) {
+      console.error('recordAttendanceBonusDeduction failed', error);
+      res.status(500).json({ error: error.message || 'Failed to record bonus deduction.' });
+    }
+  }),
+);
+
 // POST → upload a disciplinary document to SharePoint and record metadata in Firestore.
 exports.uploadDisciplinaryDocument = onRequest(
   { region: 'europe-west2' },
@@ -4868,6 +5049,16 @@ const { probationApi } = createProbationApi({
 });
 
 exports.probationApi = probationApi;
+
+const { chessApi } = createChessApi({
+  admin,
+  db,
+  onRequest,
+  withCors,
+  getVerifiedSessionUser,
+});
+
+exports.chessApi = chessApi;
 
 const hrDashboardSummaryApi = createHrDashboardSummaryApi({
   db,

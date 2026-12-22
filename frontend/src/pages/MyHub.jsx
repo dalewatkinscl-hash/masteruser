@@ -11,6 +11,7 @@ import {
 import { canManagePeopleCases } from '../utils/peopleCasesAccess';
 import { SHOW_COACH_CAPITALIST } from '../utils/featureFlags';
 import AttendanceSummaryCard from '../components/AttendanceSummaryCard';
+import ChessNotificationsBanner from '../components/ChessNotificationsBanner';
 import RollCallBanner from '../components/RollCallBanner';
 import SubmitBumpCardCta from '../components/SubmitBumpCardCta';
 import {
@@ -61,6 +62,9 @@ export default function MyHub() {
     unansweredRollCallCount,
     respondedRollCallCount,
     emergencyPhone,
+    chessSummary,
+    chessActionGames,
+    chessActionCount,
   } = usePortalShell();
 
   const externalPortals = useMemo(() => getAccessibleExternalPortals(user, t), [user, t]);
@@ -77,6 +81,17 @@ export default function MyHub() {
   const todayLabel = getLondonTodayLabel();
   const pendingCaseCount = Number(caseActions?.badgeCount) || 0;
   const incomingCovers = managedStaffSummary?.activeIncomingCovers?.length || 0;
+  const chessIncomingInvites = chessSummary?.counts?.incomingInvites || 0;
+  const chessYourTurn = chessSummary?.counts?.yourTurn || 0;
+  const singleChessTarget = chessActionGames.length === 1
+    ? `/dashboard/fun/chess/${chessActionGames[0].id}`
+    : '/dashboard/fun/chess';
+  const chessInviteTarget = chessIncomingInvites === 1
+    ? `/dashboard/fun/chess/${chessActionGames.find((g) => g.isIncomingInvite)?.id || ''}`.replace(/\/$/, '')
+    : '/dashboard/fun/chess';
+  const chessTurnTarget = chessYourTurn === 1
+    ? `/dashboard/fun/chess/${chessActionGames.find((g) => g.status === 'active' && g.isMyTurn)?.id || ''}`.replace(/\/$/, '')
+    : singleChessTarget;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6">
@@ -127,6 +142,24 @@ export default function MyHub() {
               Covering team manager duty
             </Link>
           )}
+          {chessIncomingInvites > 0 && (
+            <Link
+              to={chessInviteTarget}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-300 hover:bg-amber-500/25 transition-colors"
+            >
+              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              {chessIncomingInvites} chess invite{chessIncomingInvites === 1 ? '' : 's'}
+            </Link>
+          )}
+          {chessYourTurn > 0 && (
+            <Link
+              to={chessTurnTarget}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              {chessYourTurn} chess turn{chessYourTurn === 1 ? '' : 's'} waiting
+            </Link>
+          )}
         </div>
       </div>
 
@@ -159,6 +192,8 @@ export default function MyHub() {
         )}
 
         {!isCasesManager && <SubmitBumpCardCta />}
+
+        <ChessNotificationsBanner />
       </section>
 
       {/* Main 2-column Hub Grid */}
@@ -389,9 +424,15 @@ export default function MyHub() {
                 <GamepadIcon className="w-5 h-5 text-cl-accent" />
                 <h2 className="text-base font-semibold text-cl-fg">Fun &amp; Arcade</h2>
               </div>
+              {chessActionCount > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  {chessActionCount} chess
+                </span>
+              )}
             </div>
             <p className="text-xs text-cl-muted leading-relaxed">
-              Play today’s weekday puzzles or check your coin wallet and leaderboards.
+              Play weekday puzzles, turn-based chess with colleagues, or check your wallet and leaderboards.
             </p>
             <div className="grid grid-cols-1 gap-2">
               <Link
@@ -399,6 +440,17 @@ export default function MyHub() {
                 className="cl-keep-white inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
               >
                 Open Fun &amp; Arcade
+              </Link>
+              <Link
+                to="/dashboard/fun/chess"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-cl-border bg-cl-surface hover:bg-cl-surface-hover px-3 py-2 text-xs font-medium text-cl-fg transition-colors text-center"
+              >
+                <span>♟ Chess</span>
+                {chessActionCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35 leading-none">
+                    {chessActionCount}
+                  </span>
+                )}
               </Link>
               <div className={`grid ${SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
                 {SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked && (

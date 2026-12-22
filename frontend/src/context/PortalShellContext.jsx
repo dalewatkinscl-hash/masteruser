@@ -5,6 +5,8 @@ import { fetchMyPendingRollCalls } from '../utils/rollCallLists';
 
 const POLL_INTERVAL_MS = 180000;
 const VISIBILITY_MIN_GAP_MS = 60000;
+const CHESS_POLL_INTERVAL_MS = 60000;
+const CHESS_VISIBILITY_MIN_GAP_MS = 15000;
 const DEFAULT_PHONE = '07734560791';
 const DEFAULT_TEL = 'tel:+447734560791';
 
@@ -18,6 +20,20 @@ const EMPTY_CASE_ACTIONS = {
   cases: [],
 };
 
+const EMPTY_CHESS_SUMMARY = {
+  games: [],
+  counts: {
+    incomingInvites: 0,
+    outgoingInvites: 0,
+    yourTurn: 0,
+    waitingForOpponent: 0,
+    active: 0,
+    finished: 0,
+    actionNeeded: 0,
+  },
+  stats: { wins: 0, losses: 0, draws: 0, totalFinished: 0 },
+};
+
 const PortalShellContext = createContext(null);
 
 export function PortalShellProvider({ children }) {
@@ -26,8 +42,10 @@ export function PortalShellProvider({ children }) {
   const [newSuggestionCount, setNewSuggestionCount] = useState(0);
   const [managedStaffSummary, setManagedStaffSummary] = useState(null);
   const lastPollAtRef = useRef(0);
+  const lastChessPollAtRef = useRef(0);
   const [rollCalls, setRollCalls] = useState([]);
   const [rollCallsLoading, setRollCallsLoading] = useState(true);
+  const [chessSummary, setChessSummary] = useState(EMPTY_CHESS_SUMMARY);
   const [emergencyPhone, setEmergencyPhone] = useState({
     loading: true,
     current: null,
@@ -120,8 +138,46 @@ export function PortalShellProvider({ children }) {
     }
   }, []);
 
+  const refreshChessSummary = useCallback(async () => {
+    if (!user?.uid) {
+      setChessSummary(EMPTY_CHESS_SUMMARY);
+      return;
+    }
+    lastChessPollAtRef.current = Date.now();
+    try {
+      const response = await fetch('/api/chess/games', { credentials: 'include' });
+      const payload = (await readJsonResponse(response)) || {};
+      if (!response.ok) return;
+      const counts = payload.counts || {};
+      const stats = payload.stats || {};
+      setChessSummary({
+        games: Array.isArray(payload.games) ? payload.games : [],
+        counts: {
+          incomingInvites: Number(counts.incomingInvites) || 0,
+          outgoingInvites: Number(counts.outgoingInvites) || 0,
+          yourTurn: Number(counts.yourTurn) || 0,
+          waitingForOpponent: Number(counts.waitingForOpponent) || 0,
+          active: Number(counts.active) || 0,
+          finished: Number(counts.finished) || 0,
+          actionNeeded: Number(counts.actionNeeded) || 0,
+        },
+        stats: {
+          wins: Number(stats.wins) || 0,
+          losses: Number(stats.losses) || 0,
+          draws: Number(stats.draws) || 0,
+          totalFinished: Number(stats.totalFinished) || 0,
+        },
+      });
+    } catch {
+      // soft-fail silently and preserve existing state
+    }
+  }, [user?.uid]);
+
   useEffect(() => {
-    if (!user?.uid) return undefined;
+    if (!user?.uid) {
+      setChessSummary(EMPTY_CHESS_SUMMARY);
+      return undefined;
+    }
 
     const refreshPeriodic = () => {
       lastPollAtRef.current = Date.now();
@@ -133,15 +189,26 @@ export function PortalShellProvider({ children }) {
     refreshPeriodic();
     void refreshManagedStaff();
     void refreshEmergencyPhone();
+    void refreshChessSummary();
 
     const interval = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       refreshPeriodic();
     }, POLL_INTERVAL_MS);
 
+    const chessInterval = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void refreshChessSummary();
+    }, CHESS_POLL_INTERVAL_MS);
+
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && Date.now() - lastPollAtRef.current >= VISIBILITY_MIN_GAP_MS) {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastPollAtRef.current >= VISIBILITY_MIN_GAP_MS) {
         refreshPeriodic();
+      }
+      if (now - lastChessPollAtRef.current >= CHESS_VISIBILITY_MIN_GAP_MS) {
+        void refreshChessSummary();
       }
     };
     const onCasesChanged = () => { void refreshCaseActions(); };
@@ -149,6 +216,7 @@ export function PortalShellProvider({ children }) {
     const onCoverChanged = () => { void refreshManagedStaff(); };
     const onRollCallChanged = () => { void refreshRollCalls(); };
     const onEmergencyChanged = () => { void refreshEmergencyPhone(); };
+    const onChessChanged = () => { void refreshChessSummary(); };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('cl-cases-changed', onCasesChanged);
@@ -156,15 +224,18 @@ export function PortalShellProvider({ children }) {
     window.addEventListener('cl-manager-cover-changed', onCoverChanged);
     window.addEventListener('cl-rollcall-changed', onRollCallChanged);
     window.addEventListener('cl-emergency-phone-changed', onEmergencyChanged);
+    window.addEventListener('cl-chess-changed', onChessChanged);
 
     return () => {
       window.clearInterval(interval);
+      window.clearInterval(chessInterval);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('cl-cases-changed', onCasesChanged);
       window.removeEventListener('cl-suggestions-changed', onSuggestionsChanged);
       window.removeEventListener('cl-manager-cover-changed', onCoverChanged);
       window.removeEventListener('cl-rollcall-changed', onRollCallChanged);
       window.removeEventListener('cl-emergency-phone-changed', onEmergencyChanged);
+      window.removeEventListener('cl-chess-changed', onChessChanged);
     };
   }, [
     user?.uid,
@@ -173,6 +244,7 @@ export function PortalShellProvider({ children }) {
     refreshManagedStaff,
     refreshRollCalls,
     refreshEmergencyPhone,
+    refreshChessSummary,
   ]);
 
   useEffect(() => {
@@ -204,6 +276,17 @@ export function PortalShellProvider({ children }) {
 
   const hasManagedStaff = Boolean(managedStaffSummary?.hasStaff);
 
+  const chessActionGames = useMemo(
+    () => (chessSummary.games || []).filter((g) => (
+      Boolean(g?.isIncomingInvite)
+      || (g?.status === 'active' && Boolean(g?.isMyTurn))
+      || (g?.status === 'active' && !g?.isMyTurn && Boolean(g?.drawOfferBy) && g.drawOfferBy !== user?.uid)
+    )),
+    [chessSummary.games, user?.uid],
+  );
+
+  const chessActionCount = chessActionGames.length;
+
   const value = useMemo(
     () => ({
       caseActions,
@@ -219,6 +302,10 @@ export function PortalShellProvider({ children }) {
       refreshRollCalls,
       emergencyPhone,
       refreshEmergencyPhone,
+      chessSummary,
+      chessActionGames,
+      chessActionCount,
+      refreshChessSummary,
       quickSearchOpen,
       setQuickSearchOpen,
     }),
@@ -236,6 +323,10 @@ export function PortalShellProvider({ children }) {
       refreshRollCalls,
       emergencyPhone,
       refreshEmergencyPhone,
+      chessSummary,
+      chessActionGames,
+      chessActionCount,
+      refreshChessSummary,
       quickSearchOpen,
     ],
   );

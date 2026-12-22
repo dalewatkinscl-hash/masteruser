@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { collection, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { ensureAttendanceAuth } from '../lib/attendanceClient';
+import { ensureAttendanceAuth, saveAttendanceLateReason } from '../lib/attendanceClient';
 import AttendanceClockModal from './AttendanceClockModal';
 import { CalendarIcon, ExternalLinkIcon } from './PortalIcons';
 
 const DEFAULT_SHIFT_HOURS = 10.5;
+const LATE_AFTER_MS = 60 * 1000;
 
 const ACTIVITY_LABELS = {
   cpc_training: 'CPC Training',
@@ -68,16 +69,334 @@ function activityPillClass(type) {
   return 'bg-violet-600/85 border-violet-400/70';
 }
 
-function DayLogTile({ title, dateKey, shift, profileShiftHours }) {
+function lateMinsBetween(actualAt, expectedAt) {
+  if (!actualAt || !expectedAt) return 0;
+  return Math.max(1, Math.round((actualAt.getTime() - expectedAt.getTime()) / 60000));
+}
+
+function slotBoxClass(status) {
+  if (status?.state === 'ok') {
+    return 'cl-keep-white rounded-lg border border-emerald-500 bg-emerald-600 text-white px-2.5 py-1.5 shadow-[0_0_12px_rgba(16,185,129,0.4)] transition-all';
+  }
+  if (status?.state === 'late') {
+    return 'cl-keep-white rounded-lg border border-red-500 bg-red-600 text-white px-2.5 py-1.5 shadow-[0_0_12px_rgba(239,68,68,0.4)] transition-all';
+  }
+  return 'rounded-lg border border-cl-border bg-cl-elevated px-2.5 py-1.5 transition-all';
+}
+
+function slotLabelClass(status) {
+  return status?.state === 'ok' || status?.state === 'late'
+    ? 'text-[10px] font-semibold uppercase tracking-wider text-white/85'
+    : 'text-[10px] font-semibold uppercase tracking-wider text-cl-muted';
+}
+
+function slotValueClass(status) {
+  return status?.state === 'ok' || status?.state === 'late'
+    ? 'text-xs sm:text-sm font-semibold text-white mt-0.5 tabular-nums'
+    : 'text-xs sm:text-sm font-semibold text-cl-fg mt-0.5 tabular-nums';
+}
+
+function formatSinglePunchStatus(res, meta = {}) {
+  if (!res) return null;
+  if (res.state === 'late') {
+    const mins = lateMinsBetween(res.actualAt, res.expectedAt);
+    return {
+      state: 'late',
+      detail: `Late ${formatTime(res.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+      label: meta.label || '',
+      eventType: res.eventType || meta.eventType || '',
+      expectedEventId: res.expectedEventId || '',
+      clockingId: res.clockingId || '',
+      expectedAt: res.expectedAt || null,
+      actualAt: res.actualAt || null,
+      irregularityId: res.irregularityId || '',
+      existingComment: res.existingComment || '',
+    };
+  }
+  return {
+    state: 'ok',
+    detail: `✓ ${formatTime(res.actualAt)}`,
+  };
+}
+
+function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = [] }) {
+  const sortedEvents = [...(Array.isArray(events) ? events : [])].sort(
+    (a, b) => (toDate(a.expectedAt)?.getTime() || 0) - (toDate(b.expectedAt)?.getTime() || 0),
+  );
+  const sortedClocks = [...(Array.isArray(clockings) ? clockings : [])].sort(
+    (a, b) => (toDate(a.at)?.getTime() || 0) - (toDate(b.at)?.getTime() || 0),
+  );
+  const clockById = new Map();
+  sortedClocks.forEach((c) => {
+    if (c?.id) clockById.set(c.id, c);
+  });
+
+  const irregByEventId = new Map();
+  const irregByClockId = new Map();
+  (Array.isArray(irregularities) ? irregularities : []).forEach((irr) => {
+    if (irr?.expectedEventId) irregByEventId.set(irr.expectedEventId, irr);
+    if (irr?.clockingId) irregByClockId.set(irr.clockingId, irr);
+  });
+
+  const findIrreg = (expectedEventId, clockingId) =>
+    (expectedEventId && irregByEventId.get(expectedEventId)) ||
+    (clockingId && irregByClockId.get(clockingId)) ||
+    null;
+
+  const evalEvent = (ev) => {
+    if (!ev) return null;
+    if (!ev.matchedClockingId && !ev.matchedAt && ev.status !== 'ok') return null;
+    const actualAt =
+      toDate(ev.matchedAt) || toDate(clockById.get(ev.matchedClockingId)?.at) || null;
+    const expectedAt = toDate(ev.expectedAt) || null;
+    if (!actualAt && ev.status !== 'ok' && ev.status !== 'late') return null;
+    const matchedIrreg = findIrreg(ev.id, ev.matchedClockingId);
+    return {
+      state: ev.status === 'late' ? 'late' : 'ok',
+      actualAt,
+      expectedAt,
+      eventType: ev.type || '',
+      expectedEventId: ev.id || '',
+      clockingId: ev.matchedClockingId || '',
+      irregularityId: matchedIrreg?.id || '',
+      existingComment: String(matchedIrreg?.employeeComment || '').trim(),
+    };
+  };
+
+  const hasShift2 = Boolean(shift?.shift2StartAt && shift?.shift2EndAt);
+  const startEvents = sortedEvents.filter((e) => e.type === 'shift_start');
+  const endEvents = sortedEvents.filter((e) => e.type === 'shift_end');
+  const lunchOutEvents = sortedEvents.filter((e) => e.type === 'lunch_out');
+  const lunchInEvents = sortedEvents.filter((e) => e.type === 'lunch_in');
+
+  const inClocks = sortedClocks.filter((c) => c.type === 'in');
+  const outClocks = sortedClocks.filter((c) => c.type === 'out');
+
+  // Start
+  let startRes = evalEvent(startEvents[0]);
+  if (!startRes && shift?.startAt && inClocks.length > 0) {
+    const expectedAt = toDate(shift.startAt);
+    const actualAt = toDate(inClocks[0].at);
+    if (expectedAt && actualAt) {
+      const matchedIrreg = findIrreg(startEvents[0]?.id, inClocks[0].id);
+      startRes = {
+        state: actualAt.getTime() > expectedAt.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+        actualAt,
+        expectedAt,
+        eventType: 'shift_start',
+        expectedEventId: startEvents[0]?.id || '',
+        clockingId: inClocks[0].id || '',
+        irregularityId: matchedIrreg?.id || '',
+        existingComment: String(matchedIrreg?.employeeComment || '').trim(),
+      };
+    }
+  }
+  const start = formatSinglePunchStatus(startRes, { label: 'Start', eventType: 'shift_start' });
+
+  // Lunch
+  let lunch = null;
+  if (shift?.lunchStartAt) {
+    let outRes = evalEvent(lunchOutEvents[0]);
+    let inRes = evalEvent(lunchInEvents[0]);
+
+    if (!outRes && !inRes) {
+      const lunchStartExpected = toDate(shift.lunchStartAt);
+      const lunchEndExpected = toDate(shift.lunchEndAt);
+      const TWO_HOURS = 2 * 60 * 60 * 1000;
+
+      if (lunchStartExpected) {
+        const matchOut = outClocks.find((c) => {
+          const t = toDate(c.at)?.getTime();
+          return t && Math.abs(t - lunchStartExpected.getTime()) <= TWO_HOURS;
+        });
+        if (matchOut) {
+          const actualAt = toDate(matchOut.at);
+          const matchedIrreg = findIrreg(lunchOutEvents[0]?.id, matchOut.id);
+          outRes = {
+            state:
+              actualAt.getTime() > lunchStartExpected.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+            actualAt,
+            expectedAt: lunchStartExpected,
+            eventType: 'lunch_out',
+            expectedEventId: lunchOutEvents[0]?.id || '',
+            clockingId: matchOut.id || '',
+            irregularityId: matchedIrreg?.id || '',
+            existingComment: String(matchedIrreg?.employeeComment || '').trim(),
+          };
+        }
+      }
+
+      if (lunchEndExpected) {
+        const matchIn = inClocks.find((c) => {
+          const t = toDate(c.at)?.getTime();
+          return t && Math.abs(t - lunchEndExpected.getTime()) <= TWO_HOURS;
+        });
+        if (matchIn) {
+          const actualAt = toDate(matchIn.at);
+          const matchedIrreg = findIrreg(lunchInEvents[0]?.id, matchIn.id);
+          inRes = {
+            state:
+              actualAt.getTime() > lunchEndExpected.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+            actualAt,
+            expectedAt: lunchEndExpected,
+            eventType: 'lunch_in',
+            expectedEventId: lunchInEvents[0]?.id || '',
+            clockingId: matchIn.id || '',
+            irregularityId: matchedIrreg?.id || '',
+            existingComment: String(matchedIrreg?.employeeComment || '').trim(),
+          };
+        }
+      }
+    }
+
+    if (outRes?.state === 'late' || inRes?.state === 'late') {
+      const latePunch = inRes?.state === 'late' ? inRes : outRes;
+      const mins = lateMinsBetween(latePunch.actualAt, latePunch.expectedAt);
+      lunch = {
+        state: 'late',
+        detail: `Late ${formatTime(latePunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+        label: inRes?.state === 'late' ? 'Lunch return' : 'Lunch out',
+        eventType: latePunch.eventType || (inRes?.state === 'late' ? 'lunch_in' : 'lunch_out'),
+        expectedEventId: latePunch.expectedEventId || '',
+        clockingId: latePunch.clockingId || '',
+        expectedAt: latePunch.expectedAt || null,
+        actualAt: latePunch.actualAt || null,
+        irregularityId: latePunch.irregularityId || '',
+        existingComment: latePunch.existingComment || '',
+      };
+    } else if (outRes && inRes) {
+      lunch = {
+        state: 'ok',
+        detail: `✓ ${formatTime(outRes.actualAt)}–${formatTime(inRes.actualAt)}`,
+      };
+    } else if (outRes) {
+      lunch = {
+        state: 'ok',
+        detail: `✓ Out ${formatTime(outRes.actualAt)}`,
+      };
+    } else if (inRes) {
+      lunch = {
+        state: 'ok',
+        detail: `✓ In ${formatTime(inRes.actualAt)}`,
+      };
+    }
+  }
+
+  // Finish (single-block shift)
+  let finishRes = !hasShift2 ? evalEvent(endEvents[endEvents.length - 1]) : null;
+  if (!hasShift2 && !finishRes && shift?.endAt && outClocks.length > 0) {
+    const expectedAt = toDate(shift.endAt);
+    const FOUR_HOURS = 4 * 60 * 60 * 1000;
+    if (expectedAt) {
+      const matchOut = [...outClocks].reverse().find((c) => {
+        const t = toDate(c.at)?.getTime();
+        return t && t >= expectedAt.getTime() - FOUR_HOURS;
+      });
+      if (matchOut) {
+        const actualAt = toDate(matchOut.at);
+        const lastEndEv = endEvents[endEvents.length - 1];
+        const matchedIrreg = findIrreg(lastEndEv?.id, matchOut.id);
+        finishRes = {
+          state: actualAt.getTime() > expectedAt.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+          actualAt,
+          expectedAt,
+          eventType: 'shift_end',
+          expectedEventId: lastEndEv?.id || '',
+          clockingId: matchOut.id || '',
+          irregularityId: matchedIrreg?.id || '',
+          existingComment: String(matchedIrreg?.employeeComment || '').trim(),
+        };
+      }
+    }
+  }
+  const finish = formatSinglePunchStatus(finishRes, { label: 'Finish', eventType: 'shift_end' });
+
+  // Split shifts (AM / PM)
+  const combinePair = (sRes, eRes, label) => {
+    if (!sRes && !eRes) return null;
+    if (sRes?.state === 'late' || eRes?.state === 'late') {
+      const latePunch = sRes?.state === 'late' ? sRes : eRes;
+      const mins = lateMinsBetween(latePunch.actualAt, latePunch.expectedAt);
+      return {
+        state: 'late',
+        detail: `Late ${formatTime(latePunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+        label,
+        eventType: latePunch.eventType || (sRes?.state === 'late' ? 'shift_start' : 'shift_end'),
+        expectedEventId: latePunch.expectedEventId || '',
+        clockingId: latePunch.clockingId || '',
+        expectedAt: latePunch.expectedAt || null,
+        actualAt: latePunch.actualAt || null,
+        irregularityId: latePunch.irregularityId || '',
+        existingComment: latePunch.existingComment || '',
+      };
+    }
+    if (sRes && eRes) {
+      return { state: 'ok', detail: `✓ ${formatTime(sRes.actualAt)}–${formatTime(eRes.actualAt)}` };
+    }
+    if (sRes) return { state: 'ok', detail: `✓ In ${formatTime(sRes.actualAt)}` };
+    return { state: 'ok', detail: `✓ Out ${formatTime(eRes.actualAt)}` };
+  };
+
+  const am = hasShift2
+    ? combinePair(evalEvent(startEvents[0]), evalEvent(endEvents[0]), 'AM Shift')
+    : null;
+  const pm = hasShift2
+    ? combinePair(evalEvent(startEvents[1]), evalEvent(endEvents[1]), 'PM Shift')
+    : null;
+
+  return { start, lunch, finish, am, pm };
+}
+
+function SlotTile({ status, label, value, onSelectLateSlot }) {
+  const isLate = status?.state === 'late';
+  const content = (
+    <>
+      <div className={slotLabelClass(status)}>{label}</div>
+      <div className={slotValueClass(status)}>{value}</div>
+      {status?.detail ? (
+        <div className="text-[10px] font-medium text-white/90 mt-0.5 tabular-nums truncate">
+          {status.detail}
+        </div>
+      ) : null}
+      {isLate ? (
+        <div className="text-[9px] font-medium text-white/85 mt-0.5 truncate underline decoration-white/50">
+          {status.existingComment ? 'Reason saved ✓ · tap to edit' : 'Tap to add reason'}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (isLate && onSelectLateSlot) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSelectLateSlot(status)}
+        title={
+          status.existingComment
+            ? `Saved reason: ${status.existingComment}\nClick to edit`
+            : 'Click to add a reason for being late'
+        }
+        className={`${slotBoxClass(status)} cursor-pointer hover:bg-red-500 text-left w-full focus:outline-none focus:ring-2 focus:ring-red-300`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={slotBoxClass(status)}>{content}</div>;
+}
+
+function DayLogTile({ title, dateKey, shift, profileShiftHours, slotStatuses = null, onSelectLateSlot = null }) {
   const activities = Array.isArray(shift?.activities)
     ? shift.activities.filter((a) => a && a.startAt && a.endAt)
     : [];
-  const hasShiftTimes = Boolean(shift?.startAt || shift?.endAt);
+  const hasShift2 = Boolean(shift?.shift2StartAt && shift?.shift2EndAt);
+  const hasShiftTimes = Boolean(shift?.startAt || shift?.endAt || hasShift2);
   const hasContent = Boolean(hasShiftTimes || shift?.lunchStartAt || activities.length > 0);
 
   const contractedHours = Number(shift?.contractedHours || profileShiftHours || DEFAULT_SHIFT_HOURS);
-  let earliestFinishDate = toDate(shift?.earliestFinishAt);
-  if (!earliestFinishDate && shift?.startAt && shift?.endAt && Number.isFinite(contractedHours) && contractedHours > 0) {
+  let earliestFinishDate = hasShift2 ? null : toDate(shift?.earliestFinishAt);
+  if (!hasShift2 && !earliestFinishDate && shift?.startAt && shift?.endAt && Number.isFinite(contractedHours) && contractedHours > 0) {
     const startDate = toDate(shift.startAt);
     const endDate = toDate(shift.endAt);
     if (startDate && endDate) {
@@ -97,32 +416,43 @@ function DayLogTile({ title, dateKey, shift, profileShiftHours }) {
 
       {hasContent ? (
         <div className="space-y-2.5">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-cl-border bg-cl-elevated px-2.5 py-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-cl-muted">
-                Start
-              </div>
-              <div className="text-xs sm:text-sm font-semibold text-cl-fg mt-0.5 tabular-nums">
-                {shift?.startAt ? formatTime(shift.startAt) : '—'}
-              </div>
+          {hasShift2 ? (
+            <div className="grid grid-cols-2 gap-2">
+              <SlotTile
+                status={slotStatuses?.am}
+                label="AM Shift"
+                value={shift?.startAt ? `${formatTime(shift.startAt)}–${formatTime(shift.endAt)}` : '—'}
+                onSelectLateSlot={onSelectLateSlot}
+              />
+              <SlotTile
+                status={slotStatuses?.pm}
+                label="PM Shift"
+                value={`${formatTime(shift.shift2StartAt)}–${formatTime(shift.shift2EndAt)}`}
+                onSelectLateSlot={onSelectLateSlot}
+              />
             </div>
-            <div className="rounded-lg border border-cl-border bg-cl-elevated px-2.5 py-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-cl-muted">
-                Lunch
-              </div>
-              <div className="text-xs sm:text-sm font-semibold text-cl-fg mt-0.5 tabular-nums">
-                {formatLunchRange(shift)}
-              </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              <SlotTile
+                status={slotStatuses?.start}
+                label="Start"
+                value={shift?.startAt ? formatTime(shift.startAt) : '—'}
+                onSelectLateSlot={onSelectLateSlot}
+              />
+              <SlotTile
+                status={slotStatuses?.lunch}
+                label="Lunch"
+                value={formatLunchRange(shift)}
+                onSelectLateSlot={onSelectLateSlot}
+              />
+              <SlotTile
+                status={slotStatuses?.finish}
+                label="Finish"
+                value={shift?.endAt ? formatTime(shift.endAt) : '—'}
+                onSelectLateSlot={onSelectLateSlot}
+              />
             </div>
-            <div className="rounded-lg border border-cl-border bg-cl-elevated px-2.5 py-1.5">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-cl-muted">
-                Finish
-              </div>
-              <div className="text-xs sm:text-sm font-semibold text-cl-fg mt-0.5 tabular-nums">
-                {shift?.endAt ? formatTime(shift.endAt) : '—'}
-              </div>
-            </div>
-          </div>
+          )}
 
           {earliestFinishDate && (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-2.5 py-1.5 text-xs">
@@ -172,8 +502,14 @@ export default function AttendanceSummaryCard({ user }) {
 
   const [shifts, setShifts] = useState([]);
   const [todayClockings, setTodayClockings] = useState([]);
+  const [todayEvents, setTodayEvents] = useState([]);
+  const [irregularities, setIrregularities] = useState([]);
   const [profileShiftHours, setProfileShiftHours] = useState(DEFAULT_SHIFT_HOURS);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [lateModalSlot, setLateModalSlot] = useState(null);
+  const [lateReasonText, setLateReasonText] = useState('');
+  const [lateSaving, setLateSaving] = useState(false);
+  const [lateError, setLateError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -187,6 +523,8 @@ export default function AttendanceSummaryCard({ user }) {
     let unsubShifts = null;
     let unsubProfile = null;
     let unsubClockings = null;
+    let unsubEvents = null;
+    let unsubIrregularities = null;
 
     setLoading(true);
     setError('');
@@ -198,7 +536,11 @@ export default function AttendanceSummaryCard({ user }) {
         unsubShifts = onSnapshot(
           shiftQuery,
           (snap) => {
-            setShifts(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+            setShifts(
+              snap.docs
+                .map((d) => ({ id: d.id, ...d.data() }))
+                .filter((s) => s.confirmed !== false),
+            );
             setLoading(false);
           },
           (err) => {
@@ -231,6 +573,23 @@ export default function AttendanceSummaryCard({ user }) {
             });
           setTodayClockings(list);
         });
+
+        const eventsQuery = query(
+          collection(db, 'expected_events'),
+          where('uid', '==', user.uid),
+          where('date', '==', todayKey),
+        );
+        unsubEvents = onSnapshot(eventsQuery, (snap) => {
+          setTodayEvents(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        });
+
+        const irregQuery = query(
+          collection(db, 'irregularities'),
+          where('uid', '==', user.uid),
+        );
+        unsubIrregularities = onSnapshot(irregQuery, (snap) => {
+          setIrregularities(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        });
       })
       .catch((err) => {
         if (!cancelled) {
@@ -245,6 +604,8 @@ export default function AttendanceSummaryCard({ user }) {
       if (unsubShifts) unsubShifts();
       if (unsubProfile) unsubProfile();
       if (unsubClockings) unsubClockings();
+      if (unsubEvents) unsubEvents();
+      if (unsubIrregularities) unsubIrregularities();
     };
   }, [user?.uid, todayKey]);
 
@@ -255,6 +616,63 @@ export default function AttendanceSummaryCard({ user }) {
     });
     return map;
   }, [shifts]);
+
+  const todaySlotStatuses = useMemo(
+    () =>
+      evaluateTodaySlotStatuses({
+        shift: byDate[todayKey],
+        events: todayEvents,
+        clockings: todayClockings,
+        irregularities,
+      }),
+    [byDate, todayKey, todayEvents, todayClockings, irregularities],
+  );
+
+  const openLateModal = (slot) => {
+    setLateError('');
+    setLateReasonText(slot?.existingComment || '');
+    setLateModalSlot(slot);
+  };
+
+  const closeLateModal = () => {
+    if (lateSaving) return;
+    setLateModalSlot(null);
+    setLateReasonText('');
+    setLateError('');
+  };
+
+  const handleSaveLateReason = async (e) => {
+    e.preventDefault();
+    if (!lateModalSlot || lateSaving) return;
+    const trimmed = lateReasonText.trim();
+    if (!trimmed) {
+      setLateError('Please enter a reason for being late.');
+      return;
+    }
+    setLateSaving(true);
+    setLateError('');
+    try {
+      await saveAttendanceLateReason({
+        irregularityId: lateModalSlot.irregularityId || '',
+        expectedEventId: lateModalSlot.expectedEventId || '',
+        reason: trimmed,
+        fallbackMeta: {
+          uid: user?.uid || '',
+          displayName: user?.fullName || user?.email || user?.uid || '',
+          expectedAt: lateModalSlot.expectedAt || null,
+          actualAt: lateModalSlot.actualAt || null,
+          eventType: lateModalSlot.eventType || '',
+          clockingId: lateModalSlot.clockingId || '',
+        },
+      });
+      setLateModalSlot(null);
+      setLateReasonText('');
+    } catch (err) {
+      setLateError(err?.message || 'Could not save reason. Please try again.');
+    } finally {
+      setLateSaving(false);
+    }
+  };
 
   const lastPunchToday = todayClockings[0] || null;
   const suggestedMode = lastPunchToday?.type === 'in' ? 'out' : 'in';
@@ -326,6 +744,8 @@ export default function AttendanceSummaryCard({ user }) {
             dateKey={todayKey}
             shift={byDate[todayKey]}
             profileShiftHours={profileShiftHours}
+            slotStatuses={todaySlotStatuses}
+            onSelectLateSlot={openLateModal}
           />
           <DayLogTile
             title="Tomorrow"
@@ -342,6 +762,76 @@ export default function AttendanceSummaryCard({ user }) {
         defaultMode={suggestedMode}
         onClose={() => setScannerOpen(false)}
       />
+
+      {lateModalSlot && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="late-reason-title"
+          onClick={closeLateModal}
+        >
+          <div
+            className="cl-card w-full max-w-md p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 id="late-reason-title" className="text-base font-semibold text-cl-fg">
+                Late {lateModalSlot.label || 'clock'}
+              </h3>
+              <p className="text-xs text-cl-muted tabular-nums">
+                Expected {lateModalSlot.expectedAt ? formatTime(lateModalSlot.expectedAt) : '—'}
+                {' · '}
+                Clocked {lateModalSlot.actualAt ? formatTime(lateModalSlot.actualAt) : '—'}
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveLateReason} className="space-y-3">
+              <div>
+                <label
+                  htmlFor="late-reason-input"
+                  className="block text-xs font-medium text-cl-muted mb-1.5"
+                >
+                  Reason for being late
+                </label>
+                <textarea
+                  id="late-reason-input"
+                  rows={3}
+                  autoFocus
+                  value={lateReasonText}
+                  onChange={(e) => setLateReasonText(e.target.value)}
+                  placeholder="Explain why you were late…"
+                  className="cl-input w-full resize-none"
+                />
+              </div>
+
+              {lateError ? (
+                <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+                  {lateError}
+                </p>
+              ) : null}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeLateModal}
+                  disabled={lateSaving}
+                  className="px-3.5 py-2 rounded-lg border border-cl-border text-sm font-medium text-cl-muted hover:text-cl-fg hover:bg-white/[0.05] disabled:opacity-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={lateSaving}
+                  className="cl-keep-white px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-sm font-semibold text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {lateSaving ? 'Saving…' : 'Save reason'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

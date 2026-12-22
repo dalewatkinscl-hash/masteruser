@@ -104,6 +104,7 @@ export default function QuickSearchModal() {
       { id: 'page-suggestions', group: 'Company Hub', label: t('tabs.suggestions') || 'Suggestions', subtitle: 'Company Hub · Suggestion Box', to: '/dashboard/hub/suggestions' },
       user?.canIssueKudos && { id: 'page-kudos', group: 'Company Hub', label: t('tabs.kudos') || 'Kudos', subtitle: 'Company Hub · Send Kudos', to: '/dashboard/hub/kudos' },
       { id: 'page-fun', group: 'Fun & Arcade', label: 'Daily Games', subtitle: 'Fun & Arcade', to: '/dashboard/fun/daily' },
+      { id: 'page-chess', group: 'Fun & Arcade', label: 'Chess', subtitle: 'Fun & Arcade · Turn-based 1v1', to: '/dashboard/fun/chess' },
       SHOW_COACH_CAPITALIST && !user?.coachCapitalistBlocked && { id: 'page-ccap', group: 'Fun & Arcade', label: 'Coach Capitalist', subtitle: 'Fun & Arcade', to: '/dashboard/fun/coach-capitalist' },
       SHOW_COUNTRY_HOLES && { id: 'page-holes', group: 'Fun & Arcade', label: 'Country Holes', subtitle: 'Fun & Arcade', to: '/dashboard/fun/country-holes' },
       { id: 'page-boards', group: 'Fun & Arcade', label: 'Wallet & Leaderboards', subtitle: 'Fun & Arcade', to: '/dashboard/fun/leaderboards' },

@@ -289,6 +289,9 @@ export default function EmployeeProfileCard({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [managerCandidates, setManagerCandidates] = useState([]);
+  const [ferdiaEmployees, setFerdiaEmployees] = useState([]);
+  const [ferdiaLoading, setFerdiaLoading] = useState(false);
+  const [ferdiaError, setFerdiaError] = useState('');
   const { t, locale } = useLanguage();
   const location = useLocation();
 
@@ -390,6 +393,39 @@ export default function EmployeeProfileCard({
     };
 
     loadCandidates();
+    return () => {
+      cancelled = true;
+    };
+  }, [editable.hr]);
+
+  useEffect(() => {
+    if (!editable.hr) return undefined;
+    let cancelled = false;
+
+    const loadFerdiaEmployees = async () => {
+      setFerdiaLoading(true);
+      setFerdiaError('');
+      try {
+        const res = await fetch('https://routes.countrylion.co.uk/api/ferdia-employees', {
+          credentials: 'include',
+        });
+        const data = (await readJsonResponse(res)) || {};
+        if (!res.ok) {
+          throw new Error(data.error || `Failed to load Ferdia staff (${res.status})`);
+        }
+        if (!cancelled) {
+          setFerdiaEmployees(Array.isArray(data.employees) ? data.employees : []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setFerdiaError(err.message || 'Could not load Ferdia employee list.');
+        }
+      } finally {
+        if (!cancelled) setFerdiaLoading(false);
+      }
+    };
+
+    loadFerdiaEmployees();
     return () => {
       cancelled = true;
     };
@@ -892,6 +928,74 @@ export default function EmployeeProfileCard({
                     )}
                   </Field>
                 )}
+                {(['full_time_term_time', 'part_time_term_time'].includes(normalizeContractMode(form.bonusHoursMode))
+                  || (!editable.hr && ['full_time_term_time', 'part_time_term_time'].includes(normalizeContractMode(employee.bonusHoursMode)))) && (
+                  <>
+                    <Field label="Term-time working weeks">
+                      {editable.hr ? (
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          className={inputClassName(false)}
+                          value={form.termTimeWeeks || ''}
+                          onChange={(e) => updateField(
+                            'termTimeWeeks',
+                            e.target.value === '' ? 0 : Number(e.target.value),
+                          )}
+                          placeholder="e.g. 39 (actual wks worked)"
+                        />
+                      ) : (
+                        <p className="text-sm text-white">
+                          {employee.termTimeWeeks ? `${employee.termTimeWeeks} wks/yr` : '—'}
+                        </p>
+                      )}
+                    </Field>
+                    <Field label="Term-time days / week">
+                      {editable.hr ? (
+                        <input
+                          type="number"
+                          min="0.5"
+                          max="7"
+                          step="0.5"
+                          className={inputClassName(false)}
+                          value={form.termTimeDaysPerWeek ?? ''}
+                          onChange={(e) => updateField(
+                            'termTimeDaysPerWeek',
+                            e.target.value === '' ? null : Number(e.target.value),
+                          )}
+                          placeholder="5"
+                        />
+                      ) : (
+                        <p className="text-sm text-white">
+                          {employee.termTimeDaysPerWeek ?? '5'}
+                        </p>
+                      )}
+                    </Field>
+                    <Field label="Term-time reserved days">
+                      {editable.hr ? (
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          className={inputClassName(false)}
+                          value={form.termTimeReservedDays ?? ''}
+                          onChange={(e) => updateField(
+                            'termTimeReservedDays',
+                            e.target.value === '' ? null : Number(e.target.value),
+                          )}
+                          placeholder="Blank = auto (8 BH)"
+                        />
+                      ) : (
+                        <p className="text-sm text-white">
+                          {employee.termTimeReservedDays !== null && employee.termTimeReservedDays !== undefined
+                            ? `${employee.termTimeReservedDays} days`
+                            : 'Auto (8 BH)'}
+                        </p>
+                      )}
+                    </Field>
+                  </>
+                )}
                 <Field label={t('card.startDate')} value={formatDisplayDate(employee.startDate)}>
                   {editable.hr ? (
                     <input
@@ -912,6 +1016,56 @@ export default function EmployeeProfileCard({
                       <option value="yes">{t('card.yes')}</option>
                       <option value="no">{t('card.no')}</option>
                     </select>
+                  ) : null}
+                </Field>
+                <Field
+                  label="Ferdia Employee"
+                  value={
+                    employee.ferdiaEmployeeName
+                      ? `${employee.ferdiaEmployeeName} (#${employee.ferdiaEmployeeId})`
+                      : employee.ferdiaEmployeeId
+                        ? `#${employee.ferdiaEmployeeId}`
+                        : 'Not linked'
+                  }
+                >
+                  {editable.hr ? (
+                    <div className="space-y-1">
+                      <select
+                        className={inputClassName(false)}
+                        value={form.ferdiaEmployeeId || ''}
+                        onChange={(e) => {
+                          const selectedId = e.target.value;
+                          const matched = ferdiaEmployees.find((fe) => String(fe.id) === selectedId);
+                          updateFields({
+                            ferdiaEmployeeId: selectedId,
+                            ferdiaEmployeeName: matched ? matched.fullName : '',
+                          });
+                        }}
+                        disabled={ferdiaLoading && ferdiaEmployees.length === 0}
+                      >
+                        <option value="">
+                          {ferdiaLoading && ferdiaEmployees.length === 0
+                            ? 'Loading Ferdia staff…'
+                            : '— Auto-match by email/name —'}
+                        </option>
+                        {form.ferdiaEmployeeId
+                          && !ferdiaEmployees.some((fe) => String(fe.id) === String(form.ferdiaEmployeeId)) && (
+                            <option value={form.ferdiaEmployeeId}>
+                              {form.ferdiaEmployeeName
+                                ? `${form.ferdiaEmployeeName} (#${form.ferdiaEmployeeId})`
+                                : `Ferdia #${form.ferdiaEmployeeId}`}
+                            </option>
+                          )}
+                        {ferdiaEmployees.map((fe) => (
+                          <option key={fe.id} value={fe.id}>
+                            {fe.fullName} (#{fe.id}){fe.employeeNumber ? ` · Emp ${fe.employeeNumber}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {ferdiaError && (
+                        <p className="text-[11px] text-amber-700">{ferdiaError}</p>
+                      )}
+                    </div>
                   ) : null}
                 </Field>
                 <Field label={t('card.computerUser')} value={employee.computerUser ? t('card.yes') : t('card.no')}>

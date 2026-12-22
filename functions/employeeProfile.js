@@ -158,6 +158,8 @@ function sanitizeEmployeeProfile(input = {}, { partial = false } = {}) {
   }
   assignString('contractType');
   assignString('jobRole');
+  assignString('ferdiaEmployeeId');
+  assignString('ferdiaEmployeeName');
   assignString('phoneNumber');
   assignString('personalEmail');
   assignString('computerAsset');
@@ -173,6 +175,26 @@ function sanitizeEmployeeProfile(input = {}, { partial = false } = {}) {
   if (input.annualContractedHours !== undefined) {
     const annual = Number(input.annualContractedHours);
     profile.annualContractedHours = Number.isFinite(annual) && annual > 0 ? annual : 0;
+  }
+  if (input.termTimeWeeks !== undefined) {
+    const weeks = Number(input.termTimeWeeks);
+    profile.termTimeWeeks = Number.isFinite(weeks) && weeks > 0 ? weeks : 0;
+  }
+  if (input.termTimeDaysPerWeek !== undefined) {
+    if (input.termTimeDaysPerWeek === null || input.termTimeDaysPerWeek === '') {
+      profile.termTimeDaysPerWeek = null;
+    } else {
+      const dpw = Number(input.termTimeDaysPerWeek);
+      profile.termTimeDaysPerWeek = Number.isFinite(dpw) && dpw > 0 ? dpw : null;
+    }
+  }
+  if (input.termTimeReservedDays !== undefined) {
+    if (input.termTimeReservedDays === null || input.termTimeReservedDays === '') {
+      profile.termTimeReservedDays = null;
+    } else {
+      const resDays = Number(input.termTimeReservedDays);
+      profile.termTimeReservedDays = Number.isFinite(resDays) && resDays >= 0 ? resDays : null;
+    }
   }
   if (input.fte !== undefined) {
     const fte = Number(input.fte);
@@ -237,11 +259,16 @@ function createEmptyEmployeeProfile() {
     bonusHoursMode: '',
     proRataBase: '',
     jobRole: '',
+    ferdiaEmployeeId: '',
+    ferdiaEmployeeName: '',
     phoneNumber: '',
     personalEmail: '',
     computerAsset: '',
     hoursPerWeek: 0,
     annualContractedHours: 0,
+    termTimeWeeks: 0,
+    termTimeDaysPerWeek: null,
+    termTimeReservedDays: null,
     fte: 0,
     dateOfBirth: '',
     startDate: '',

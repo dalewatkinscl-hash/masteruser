@@ -444,19 +444,23 @@ export default function CoachManagerReplica() {
         <div className="flex items-center gap-1.5 pb-1">
           <span
             className={`px-1.5 py-0.5 text-[10px] rounded border ${
-              worksheet?.source === 'redshift'
+              worksheet?.source === 'ferdia_api' || worksheet?.source === 'redshift'
                 ? 'bg-emerald-100 border-emerald-600 text-emerald-900 font-semibold'
                 : 'bg-amber-100 border-amber-600 text-amber-900 font-semibold'
             }`}
             title={
-              worksheet?.source === 'redshift'
-                ? 'Connected to live Country Lion Redshift warehouse'
-                : 'Showing exact 13/11/2024 Coach Manager reference snapshot'
+              worksheet?.source === 'ferdia_api'
+                ? 'Connected to live Country Lion Ferdia API'
+                : worksheet?.source === 'redshift'
+                  ? 'Connected to live Country Lion Redshift warehouse'
+                  : 'Showing exact 13/11/2024 Coach Manager reference snapshot'
             }
           >
-            {worksheet?.source === 'redshift'
-              ? `● Live Redshift (${worksheet?.displayDate || formatIsoToUk(selectedDate)})`
-              : `● Reference Snapshot (${worksheet?.displayDate || formatIsoToUk(selectedDate)})`}
+            {worksheet?.source === 'ferdia_api'
+              ? `● Live Ferdia API (${worksheet?.displayDate || formatIsoToUk(selectedDate)})`
+              : worksheet?.source === 'redshift'
+                ? `● Live Redshift (${worksheet?.displayDate || formatIsoToUk(selectedDate)})`
+                : `● Reference Snapshot (${worksheet?.displayDate || formatIsoToUk(selectedDate)})`}
           </span>
 
           <button
@@ -467,7 +471,7 @@ export default function CoachManagerReplica() {
                 ? 'bg-[#0078d7] text-white font-semibold'
                 : 'bg-[#f0f0f0] text-black hover:bg-white'
             }`}
-            title="Load today's live work sheet from Redshift"
+            title="Load today's live work sheet from Ferdia API"
           >
             Today ({formatIsoToUk(todayIso)})
           </button>
@@ -593,7 +597,7 @@ export default function CoachManagerReplica() {
               type="button"
               onClick={() => fetchWorksheet(selectedDate, true)}
               className="w-6 h-5 flex items-center justify-center bg-[#e6e4dc] hover:bg-white border border-[#808080] text-[11px] text-emerald-700 font-bold"
-              title="Refresh from Redshift"
+              title="Refresh live work sheet"
             >
               ↻
             </button>

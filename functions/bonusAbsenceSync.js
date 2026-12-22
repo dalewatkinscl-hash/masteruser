@@ -205,6 +205,12 @@ async function pruneMissingSharePointDeductions(db, {
   let removed = 0;
   const removedItems = [];
   for (const row of existing) {
+    if (
+      row.source === 'attendance_irregularity'
+      || String(row.id || '').startsWith('att_')
+    ) {
+      continue;
+    }
     const sharePointItemId = String(row.sharePointItemId || '').trim()
       || String(row.id || '').replace(/^sp_/, '').trim();
     if (!sharePointItemId) continue;
@@ -259,24 +265,24 @@ async function loadAbsenceDeductionsForPaymentRun(db, { paymentRunId = '', payme
       warningLabel: described.warningLabel,
       amount: Number(data.amount) || 0,
       currency: data.currency || 'GBP',
-      reason: described.reason,
+      reason: data.source === 'attendance_irregularity' ? (data.reason || described.reason) : described.reason,
       title: described.title,
       warningTitle: '',
       givenAt: data.eventDate || data.absenceDate || '',
       warningExpiresAt: '',
-      status: 'imported',
+      status: data.source === 'attendance_irregularity' ? 'recorded' : 'imported',
       stage: described.outcomePreset,
       warningClearedAt: null,
       superseded: false,
       cleared: false,
       countsTowardPayment: data.countsTowardPayment !== false,
       employeeUid: data.employeeUid || '',
-      employeeNameSnapshot: data.sharePointName || '',
+      employeeNameSnapshot: data.employeeNameSnapshot || data.sharePointName || '',
       sharePointItemId: data.sharePointItemId || '',
       paymentRunId: data.paymentRunId || '',
       disciplinaryReason: data.disciplinaryReason || '',
       latenessType: data.latenessType || '',
-      source: described.source,
+      source: data.source || described.source,
     };
   });
 }
