@@ -466,7 +466,11 @@ export function formatPortalRole(role) {
 
 export function hasAttendanceAdminPreview(user) {
   const access = user?.portalsAccess || {};
-  return access.master_admin === 'admin' || access.attendance_app === 'admin';
+  const attendanceRole = typeof access.attendance_app === 'string'
+    ? access.attendance_app.trim().toLowerCase()
+    : '';
+  return access.master_admin === 'admin'
+    || Boolean(attendanceRole && attendanceRole !== 'none');
 }
 
 /**
