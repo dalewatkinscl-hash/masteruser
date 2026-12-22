@@ -28,6 +28,7 @@ const ATTENDANCE_FIREBASE_CONFIG = {
 
 const LATE_AFTER_MS = 60 * 1000;
 const EARLY_OUT_TOLERANCE_MS = 5 * 60 * 1000;
+const OVERTIME_AFTER_MS = 15 * 60 * 1000;
 const QR_TTL_MS = 120 * 1000;
 const QR_SKEW_TOLERANCE_MS = 60 * 1000;
 
@@ -95,6 +96,7 @@ async function ensureIrregularity(
     actualAt = null,
     eventType = '',
     clockingId = '',
+    overtimeMinutes = 0,
   },
 ) {
   const existing = await getDocs(
@@ -109,6 +111,9 @@ async function ensureIrregularity(
       patch.escalatedAt = new Date();
     } else if (kind === 'early_out') {
       patch.kind = 'early_out';
+    } else if (kind === 'overtime') {
+      patch.kind = 'overtime';
+      if (overtimeMinutes > 0) patch.overtimeMinutes = overtimeMinutes;
     }
     if (!data.expectedAt && expectedAt) patch.expectedAt = expectedAt;
     if (actualAt) patch.actualAt = actualAt;
@@ -130,6 +135,7 @@ async function ensureIrregularity(
     actualAt: actualAt || null,
     eventType: eventType || '',
     clockingId: clockingId || '',
+    ...(overtimeMinutes > 0 ? { overtimeMinutes } : {}),
     escalatedAt: new Date(),
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -211,52 +217,80 @@ export async function submitAttendanceClock({ token, type, user }) {
   let matched = null;
   let earlyOut = false;
   let wasLate = false;
+  let overtimeMinutes = 0;
   let irregularityId = null;
   let expectedAtIso = null;
   let lateMinutes = 0;
 
   if (best) {
-    wasLate = best.expectedAt + LATE_AFTER_MS <= now;
     expectedAtIso = new Date(best.expectedAt).toISOString();
-    lateMinutes = wasLate ? Math.max(1, Math.round((now - best.expectedAt) / 60000)) : 0;
-    const status = wasLate ? 'late' : 'ok';
-    await updateDoc(best.ref, {
-      status,
-      matchedClockingId: clockingRef.id,
-      matchedAt: at,
-      updatedAt: new Date(),
-    });
-    matched = { id: best.id, type: best.event.type, status };
+    const isShiftEnd = punchType === 'out' && best.event.type === 'shift_end';
 
-    if (wasLate) {
-      irregularityId = await ensureIrregularity(db, {
-        uid,
-        expectedEventId: best.id,
-        kind: 'late',
-        displayName,
-        expectedAt: best.event.expectedAt,
-        actualAt: at,
-        eventType: best.event.type,
-        clockingId: clockingRef.id,
+    if (isShiftEnd) {
+      overtimeMinutes =
+        now >= best.expectedAt + OVERTIME_AFTER_MS
+          ? Math.max(1, Math.round((now - best.expectedAt) / 60000))
+          : 0;
+      await updateDoc(best.ref, {
+        status: 'ok',
+        matchedClockingId: clockingRef.id,
+        matchedAt: at,
+        overtimeMinutes,
+        updatedAt: new Date(),
       });
-    }
+      matched = { id: best.id, type: best.event.type, status: 'ok', overtimeMinutes };
 
-    if (
-      punchType === 'out' &&
-      best.event.type === 'shift_end' &&
-      now + EARLY_OUT_TOLERANCE_MS < best.expectedAt
-    ) {
-      earlyOut = true;
-      await ensureIrregularity(db, {
-        uid,
-        expectedEventId: best.id,
-        kind: 'early_out',
-        displayName,
-        expectedAt: best.event.expectedAt,
-        actualAt: at,
-        eventType: best.event.type,
-        clockingId: clockingRef.id,
+      if (overtimeMinutes > 0) {
+        irregularityId = await ensureIrregularity(db, {
+          uid,
+          expectedEventId: best.id,
+          kind: 'overtime',
+          displayName,
+          expectedAt: best.event.expectedAt,
+          actualAt: at,
+          eventType: best.event.type,
+          clockingId: clockingRef.id,
+          overtimeMinutes,
+        });
+      }
+
+      if (now + EARLY_OUT_TOLERANCE_MS < best.expectedAt) {
+        earlyOut = true;
+        await ensureIrregularity(db, {
+          uid,
+          expectedEventId: best.id,
+          kind: 'early_out',
+          displayName,
+          expectedAt: best.event.expectedAt,
+          actualAt: at,
+          eventType: best.event.type,
+          clockingId: clockingRef.id,
+        });
+      }
+    } else {
+      wasLate = best.expectedAt + LATE_AFTER_MS <= now;
+      lateMinutes = wasLate ? Math.max(1, Math.round((now - best.expectedAt) / 60000)) : 0;
+      const status = wasLate ? 'late' : 'ok';
+      await updateDoc(best.ref, {
+        status,
+        matchedClockingId: clockingRef.id,
+        matchedAt: at,
+        updatedAt: new Date(),
       });
+      matched = { id: best.id, type: best.event.type, status };
+
+      if (wasLate) {
+        irregularityId = await ensureIrregularity(db, {
+          uid,
+          expectedEventId: best.id,
+          kind: 'late',
+          displayName,
+          expectedAt: best.event.expectedAt,
+          actualAt: at,
+          eventType: best.event.type,
+          clockingId: clockingRef.id,
+        });
+      }
     }
   }
 
@@ -269,6 +303,7 @@ export async function submitAttendanceClock({ token, type, user }) {
     matched,
     earlyOut,
     wasLate,
+    overtimeMinutes,
     irregularityId,
     expectedAt: expectedAtIso,
     lateMinutes,
