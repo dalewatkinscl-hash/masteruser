@@ -274,6 +274,11 @@ export const KNOWN_PORTALS = [
         description: 'Operations-wide view of daily attendance, driver sign-in status, and shift coverage.',
       },
       {
+        value: 'finance',
+        label: 'Finance',
+        description: 'Read-only access to all attendance reports, irregularities, overtime approvals, presence, and pegboard without ability to authorise or dismiss.',
+      },
+      {
         value: 'admin',
         label: 'Admin',
         description: 'Full Attendance portal administration: edit any record, manage rules, and export reports.',

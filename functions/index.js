@@ -3231,7 +3231,7 @@ exports.getEmployeeProfiles = onRequest(
       || canManageCases(session.profile, getEffectivePortalRole);
     const hasBasicAccess = hasFeatureAccess(session.profile, 'basic_employee_directory')
       || hasFeatureAccess(session.profile, 'prompt_bump_card')
-      || ['manager', 'admin', 'ops'].includes(getEffectivePortalRole(session.profile, 'attendance_app'));
+      || ['manager', 'admin', 'ops', 'finance'].includes(getEffectivePortalRole(session.profile, 'attendance_app'));
 
     if (!hasFullAccess && !hasBasicAccess) {
       res.status(403).json({ error: 'Insufficient access to view employee profiles.' });
