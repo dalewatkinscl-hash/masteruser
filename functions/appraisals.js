@@ -4,6 +4,8 @@
  * the start date when nobody has recorded one yet.
  */
 
+const { loadAttendanceLateSick } = require('./attendanceAppraisal');
+
 const COLLECTION = 'appraisals';
 const OUT_OF_SCOPE_DEPARTMENTS = new Set([
   'director',
@@ -494,7 +496,18 @@ function createAppraisalsApi({
         } catch (caseError) {
           console.error('loadValidDisciplinaries failed', caseError);
         }
-        res.status(200).json({ employee: row, appraisals, validDisciplinaries });
+        const appraisalDate = toIsoDate(req.query?.appraisalDate) || today;
+        const excludeId = toTrimmedString(req.query?.excludeId);
+        const previousAppraisal = appraisals.find((item) => (
+          item.id !== excludeId && item.appraisalDate && item.appraisalDate < appraisalDate
+        )) || null;
+        const attendance = await loadAttendanceLateSick({
+          admin,
+          employeeUid,
+          appraisalDate,
+          previousAppraisalDate: previousAppraisal?.appraisalDate || '',
+        });
+        res.status(200).json({ employee: row, appraisals, validDisciplinaries, attendance });
       } catch (error) {
         console.error('getEmployeeAppraisals failed', error);
         res.status(500).json({ error: 'Failed to load appraisal history.' });

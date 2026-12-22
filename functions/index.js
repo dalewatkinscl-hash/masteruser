@@ -1368,7 +1368,17 @@ async function provisionComplianceUser({ uid, email, fullName, role, profileId =
   }
 }
 
-async function provisionTrainingUser({ uid, email, fullName, role, isActive = true }) {
+async function provisionTrainingUser({
+  uid,
+  email,
+  fullName,
+  role,
+  isActive = true,
+  drivingStaff = false,
+  isDriver = false,
+  jobRole = '',
+  department = '',
+}) {
   const trainingUrl = process.env.TRAINING_PORTAL_URL;
   const secret = process.env.TRAINING_PROVISION_SECRET;
 
@@ -1394,6 +1404,10 @@ async function provisionTrainingUser({ uid, email, fullName, role, isActive = tr
         fullName,
         role: normalizedRole,
         isActive,
+        drivingStaff: drivingStaff === true || isDriver === true,
+        isDriver: isDriver === true,
+        jobRole,
+        department,
       }),
     });
 
@@ -2116,12 +2130,17 @@ async function provisionPortalUsers(uid, portalsAccess, profile, portalMappings)
 
   const trainingRole = portalsAccess.training_app;
   if (trainingRole && active) {
+    const employeeProfile = profile?.employeeProfile || {};
     await provisionTrainingUser({
       uid,
       email: profile?.email || '',
       fullName: profile?.fullName || '',
       role: trainingRole,
       isActive: true,
+      drivingStaff: employeeProfile.drivingStaff === true || employeeProfile.isDriver === true,
+      isDriver: employeeProfile.isDriver === true,
+      jobRole: employeeProfile.jobRole || '',
+      department: employeeProfile.department || '',
     });
   } else {
     await deprovisionTrainingUser({
@@ -2476,12 +2495,39 @@ exports.getUsersForTrainingSync = onRequest(
       const users = snap.docs
         .map((doc) => {
           const data = doc.data() || {};
+          const employeeProfile = data.employeeProfile || {};
+          const jobRole = employeeProfile.jobRole || '';
+          const department = employeeProfile.department || '';
+          const lineManagerId = employeeProfile.lineManagerId || employeeProfile.managerUid || '';
+          const lineManagerName = employeeProfile.lineManagerName
+            || employeeProfile.managerName
+            || employeeProfile.manager
+            || '';
+          const isDriver = employeeProfile.isDriver === true;
+          const drivingStaff = employeeProfile.drivingStaff === true || isDriver;
           return {
             uid: doc.id,
             email: data.email || '',
             fullName: data.fullName || '',
             isActive: data.isActive !== false,
             trainingRole: getEffectivePortalRole({ ...data, uid: doc.id }, 'training_app') || '',
+            jobRole,
+            department,
+            lineManagerId,
+            lineManagerName,
+            isDriver,
+            drivingStaff,
+            portalsAccess: data.portalsAccess || {},
+            employeeProfile: {
+              jobRole,
+              department,
+              lineManagerId,
+              lineManagerName,
+              managerUid: employeeProfile.managerUid || lineManagerId || '',
+              managerName: employeeProfile.managerName || lineManagerName || '',
+              isDriver,
+              drivingStaff,
+            },
           };
         })
         .filter((user) => user.isActive && user.fullName)

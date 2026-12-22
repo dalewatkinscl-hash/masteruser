@@ -103,8 +103,11 @@ export function fetchAppraisals() {
   return apiJson('/api/getAppraisals');
 }
 
-export function fetchEmployeeAppraisals(employeeUid) {
-  return apiJson(`/api/getEmployeeAppraisals?employeeUid=${encodeURIComponent(employeeUid)}`);
+export function fetchEmployeeAppraisals(employeeUid, { appraisalDate = '', excludeId = '' } = {}) {
+  const params = new URLSearchParams({ employeeUid });
+  if (appraisalDate) params.set('appraisalDate', appraisalDate);
+  if (excludeId) params.set('excludeId', excludeId);
+  return apiJson(`/api/getEmployeeAppraisals?${params.toString()}`);
 }
 
 export function saveAppraisal(appraisal) {

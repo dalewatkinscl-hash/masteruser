@@ -105,8 +105,7 @@ function todayIso() {
 }
 
 const NOTE_FIELDS = [
-  { key: 'lateness', label: 'Lateness' },
-  { key: 'sick', label: 'Sick' },
+  { key: 'lateness', label: 'Late & Sick' },
   { key: 'performance', label: 'Performance' },
   { key: 'careerGoals', label: 'Career goals' },
   { key: 'issuesSuggestions', label: 'Issues & suggestions' },
@@ -122,6 +121,14 @@ const OUTCOME_LABELS = {
   training_required: 'Training required',
   dismissal: 'Dismissal',
 };
+
+function combineLateSick(appraisal) {
+  const lateness = String(appraisal?.lateness || '').trim();
+  const sick = String(appraisal?.sick || '').trim();
+  if (lateness && sick) return `${lateness}\n\nSick:\n${sick}`;
+  if (sick) return `Sick:\n${sick}`;
+  return lateness;
+}
 
 function blankNotes() {
   return {
@@ -155,6 +162,8 @@ function notesFromAppraisal(appraisal) {
   Object.keys(notes).forEach((key) => {
     notes[key] = appraisal?.[key] || '';
   });
+  notes.lateness = combineLateSick(appraisal);
+  notes.sick = '';
   return notes;
 }
 
@@ -200,7 +209,7 @@ function LastTime({ when, children }) {
   );
 }
 
-function NoteField({ label, value, onChange, previous, previousWhen }) {
+function NoteField({ label, value, onChange, previous, previousWhen, hint = '' }) {
   return (
     <div className="space-y-2">
       <p className="text-xs text-slate-400">{label}</p>
@@ -212,6 +221,7 @@ function NoteField({ label, value, onChange, previous, previousWhen }) {
         rows={3}
         className="w-full bg-[#060e1a] border border-[#1a2540] text-slate-100 text-sm rounded-lg px-3 py-2"
       />
+      {hint ? <p className="text-xs text-slate-500">{hint}</p> : null}
     </div>
   );
 }
@@ -353,6 +363,10 @@ export default function Appraisals() {
   const [nextDueTouched, setNextDueTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [attendance, setAttendance] = useState(null);
+  const [attendanceLoading, setAttendanceLoading] = useState(false);
+  const [lateSickTouched, setLateSickTouched] = useState(false);
+  const [autoFilledLateSick, setAutoFilledLateSick] = useState('');
 
   const load = async () => {
     const payload = await fetchAppraisals();
@@ -448,6 +462,9 @@ export default function Appraisals() {
     setValidDisciplinaries([]);
     setDetailEmployee(null);
     setNextDueTouched(false);
+    setLateSickTouched(false);
+    setAutoFilledLateSick('');
+    setAttendance(null);
     setForm(emptyForm(reviewerDefault));
   };
 
@@ -484,6 +501,42 @@ export default function Appraisals() {
   }, [selectedUid]);
 
   useEffect(() => {
+    if (!selectedUid || !form.appraisalDate) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        setAttendanceLoading(true);
+        const payload = await fetchEmployeeAppraisals(selectedUid, {
+          appraisalDate: form.appraisalDate,
+          excludeId: form.id,
+        });
+        if (cancelled) return;
+        const nextAttendance = payload.attendance || null;
+        setAttendance(nextAttendance);
+        if (!form.id && !lateSickTouched && nextAttendance?.available) {
+          const text = nextAttendance.text || '';
+          setAutoFilledLateSick(text);
+          setForm((current) => (
+            current.id || current.appraisalDate !== form.appraisalDate
+              ? current
+              : { ...current, lateness: text }
+          ));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setAttendance({ available: false, error: err.message || 'Could not read the Attendance portal.' });
+        }
+      } finally {
+        if (!cancelled) setAttendanceLoading(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedUid, form.appraisalDate, form.id, lateSickTouched]);
+
+  useEffect(() => {
     if (!selectedUid) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') closePanel();
@@ -501,10 +554,12 @@ export default function Appraisals() {
       return next;
     });
     if (key === 'nextDueDate') setNextDueTouched(true);
+    if (key === 'lateness') setLateSickTouched(true);
   };
 
   const startEdit = (appraisal) => {
     setNextDueTouched(true);
+    setLateSickTouched(true);
     setForm({
       id: appraisal.id,
       appraisalDate: appraisal.appraisalDate || '',
@@ -520,7 +575,15 @@ export default function Appraisals() {
 
   const resetForm = () => {
     setNextDueTouched(false);
-    setForm(emptyForm(reviewerDefault));
+    setLateSickTouched(false);
+    const next = emptyForm(reviewerDefault);
+    if (attendance?.available && attendance.text && next.appraisalDate === form.appraisalDate) {
+      next.lateness = attendance.text;
+      setAutoFilledLateSick(attendance.text);
+    } else {
+      setAutoFilledLateSick('');
+    }
+    setForm(next);
     setPanelError('');
   };
 
@@ -539,7 +602,7 @@ export default function Appraisals() {
         summary: form.summary,
         objectives: form.objectives,
         lateness: form.lateness,
-        sick: form.sick,
+        sick: '',
         disciplinaries: form.disciplinaries,
         performance: form.performance,
         careerGoals: form.careerGoals,
@@ -552,7 +615,11 @@ export default function Appraisals() {
       const payload = await fetchEmployeeAppraisals(selected.uid);
       setHistory(payload.appraisals || []);
       setValidDisciplinaries(payload.validDisciplinaries || []);
-      resetForm();
+      setNextDueTouched(false);
+      setLateSickTouched(false);
+      setAutoFilledLateSick('');
+      setForm(emptyForm(reviewerDefault));
+      setPanelError('');
     } catch (err) {
       setPanelError(err.message || 'Failed to save appraisal.');
     } finally {
@@ -593,6 +660,20 @@ export default function Appraisals() {
     || Boolean(form.samsaraEvents || previousAppraisal?.samsaraEvents);
   const showWeekend = isDriverEmployee(appraisalEmployee);
   const previousWhen = previousAppraisal ? formatAppraisalDate(previousAppraisal.appraisalDate) : '';
+  const lateSickHint = (() => {
+    if (form.id) return 'Saved Late & Sick notes stay as recorded. Attendance portal entries are filled in on a new appraisal.';
+    if (attendanceLoading) return 'Checking the Attendance portal for lateness and sickness…';
+    if (attendance && attendance.available === false) {
+      return attendance.error || 'Could not read lateness and sickness from the Attendance portal.';
+    }
+    if (attendance?.available) {
+      const edited = lateSickTouched && form.lateness !== autoFilledLateSick;
+      return edited
+        ? 'Filled from the Attendance portal, then edited.'
+        : 'Filled automatically from lateness and sickness recorded in the Attendance portal.';
+    }
+    return '';
+  })();
   const linkedDisciplinaries = form.id
     ? (history.find((item) => item.id === form.id)?.disciplinaryCases || [])
     : validDisciplinaries;
@@ -794,7 +875,7 @@ export default function Appraisals() {
                     ))}
                   </select>
                 </div>
-                {[...NOTE_FIELDS.slice(0, 2), { key: 'disciplinaries', label: 'Disciplinaries' }].map((field) => (
+                {[...NOTE_FIELDS.slice(0, 1), { key: 'disciplinaries', label: 'Disciplinaries' }].map((field) => (
                   <div key={field.key} className="space-y-2">
                     {field.key === 'disciplinaries' ? (
                       <>
@@ -824,13 +905,14 @@ export default function Appraisals() {
                         label={field.label}
                         value={form[field.key]}
                         onChange={(value) => updateForm(field.key, value)}
-                        previous={previousAppraisal?.[field.key]}
+                        previous={field.key === 'lateness' ? combineLateSick(previousAppraisal) : previousAppraisal?.[field.key]}
                         previousWhen={previousWhen}
+                        hint={field.key === 'lateness' ? lateSickHint : ''}
                       />
                     )}
                   </div>
                 ))}
-                {NOTE_FIELDS.slice(2).map((field) => (
+                {NOTE_FIELDS.slice(1).map((field) => (
                   <NoteField
                     key={field.key}
                     label={field.label}
