@@ -1,5 +1,25 @@
 import { Component } from 'react';
 
+const CHUNK_RELOAD_KEY = 'cl_fun_chunk_reload_at';
+
+function isChunkLoadError(error) {
+  const msg = String(error?.message || error || '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk .* failed|ChunkLoadError|error loading dynamically imported module/i.test(msg);
+}
+
+function tryChunkAutoReload(error) {
+  if (!isChunkLoadError(error)) return false;
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+    if (Date.now() - last < 15000) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+  window.location.reload();
+  return true;
+}
+
 /**
  * Error boundary for route/section content.
  * Prefer section variant inside Dashboard so the shell (nav) stays visible.
@@ -15,6 +35,7 @@ export default class AppErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    if (tryChunkAutoReload(error)) return;
     console.error('Employee Portal crashed', error, info?.componentStack);
   }
 
