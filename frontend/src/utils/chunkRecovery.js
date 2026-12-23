@@ -6,12 +6,50 @@ export function isChunkLoadError(error) {
 }
 
 export function forceFreshReload() {
+  const go = () => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('_r', String(Date.now()));
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
+  };
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    go();
+  };
+  const timer = window.setTimeout(finish, 300);
   try {
-    const url = new URL(window.location.href);
-    url.searchParams.set('_r', String(Date.now()));
-    window.location.replace(url.toString());
+    const tasks = [];
+    if ('caches' in window && window.caches?.keys) {
+      tasks.push(
+        window.caches.keys()
+          .then((keys) => Promise.all(keys.map((k) => window.caches.delete(k))))
+          .catch(() => {}),
+      );
+    }
+    if ('serviceWorker' in navigator && navigator.serviceWorker?.getRegistrations) {
+      tasks.push(
+        navigator.serviceWorker.getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => {}),
+      );
+    }
+    if (tasks.length === 0) {
+      window.clearTimeout(timer);
+      finish();
+      return;
+    }
+    Promise.allSettled(tasks).finally(() => {
+      window.clearTimeout(timer);
+      finish();
+    });
   } catch {
-    window.location.reload();
+    window.clearTimeout(timer);
+    finish();
   }
 }
 
