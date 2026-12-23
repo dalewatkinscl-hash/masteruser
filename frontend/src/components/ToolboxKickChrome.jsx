@@ -540,55 +540,167 @@ export function SpeedingTicketCard({
   onAction = null,
 }) {
   const isBonusGo = reward === 'bonus_go';
-  const speedText = formatSpeed ? formatSpeed(mph) : `${Math.round(Number(mph) || 0)} mph`;
+  const mphNum = Math.max(0, Number(mph) || 0);
+  const mphRound = Math.round(mphNum);
+  const excessMph = Math.max(0, mphRound - 30);
+  const speedText = formatSpeed ? formatSpeed(mph) : `${mphRound} mph`;
+  const refNo = `CL-NIP-${Math.round(mphNum * 13 + 407)}`;
+  const serialNo = `CL-NIP-SP30-${String(mphRound).padStart(4, '0')}`;
+  const dateText = (() => {
+    try {
+      return new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+    } catch {
+      return '23/12/2026';
+    }
+  })();
+  const notchBg = compact ? 'bg-slate-900' : 'bg-[#0b1220]';
 
   return (
     <div
-      className={`w-full ${compact ? 'max-w-md' : 'max-w-sm'} mx-auto rounded-2xl overflow-hidden border-2 border-dashed ${
-        isBonusGo ? 'border-emerald-400/75' : 'border-amber-400/75'
-      } bg-[#0b1220] shadow-2xl text-left`}
+      className={`relative w-full ${compact ? 'max-w-md' : 'max-w-[23rem] -rotate-[0.7deg]'} mx-auto rounded-md overflow-visible border border-slate-900/35 bg-[#faf6ea] text-slate-900 shadow-[0_20px_50px_rgba(0,0,0,0.55)] text-left font-sans`}
+      style={{
+        backgroundImage: 'repeating-linear-gradient(0deg, rgba(15,23,42,0.025) 0px, rgba(15,23,42,0.025) 1px, transparent 1px, transparent 22px)',
+      }}
     >
-      <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 px-3.5 py-2 flex items-center justify-between gap-2 text-slate-950">
-        <span className="text-[11px] font-black uppercase tracking-wider">
-          📸 Speeding Ticket
-        </span>
-        <span className="text-[9px] font-extrabold uppercase tracking-widest opacity-80">
-          Notice of Intended Prosecution
-        </span>
+      {/* Top UK road policing hazard stripe */}
+      <div
+        className="h-1.5 w-full rounded-t-[5px]"
+        style={{
+          backgroundImage: 'repeating-linear-gradient(-45deg, #facc15 0px, #facc15 8px, #111827 8px, #111827 16px)',
+        }}
+      />
+
+      {/* Official dark navy header */}
+      <div className="bg-[#0f172a] text-[#faf6ea] px-3.5 py-2 flex items-start justify-between gap-2 border-b-2 border-amber-400">
+        <div className="min-w-0">
+          <p className="text-[10px] font-black uppercase tracking-[0.14em] text-amber-300 leading-tight">
+            Northamptonshire Road Policing
+          </p>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] leading-tight mt-0.5">
+            Fixed Penalty Notice
+          </p>
+          <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-slate-300 leading-tight mt-0.5">
+            Notice of Intended Prosecution
+          </p>
+        </div>
+        <div className="text-right shrink-0 font-mono">
+          <span className="inline-block px-1.5 py-0.5 rounded-[2px] bg-amber-400 text-slate-950 text-[9px] font-black tracking-wider">
+            SP30
+          </span>
+          <p className="text-[9px] text-slate-300 mt-1 tabular-nums">{refNo}</p>
+        </div>
       </div>
-      <div className={`${compact ? 'p-3.5 space-y-2.5' : 'p-4 space-y-3'}`}>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Fastest Flashed Speed
+
+      {/* Main ticket body */}
+      <div className={`${compact ? 'px-3.5 pt-2.5 pb-2 space-y-2' : 'px-4 pt-3 pb-2.5 space-y-2.5'} relative`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500">
+              Recorded Speed
             </p>
-            <p className={`${compact ? 'text-2xl' : 'text-3xl'} font-black tabular-nums tracking-tight ${
-              isBonusGo ? 'text-emerald-300' : 'text-amber-200'
-            }`}
-            >
+            <p className={`${compact ? 'text-2xl' : 'text-3xl'} font-mono font-black tabular-nums tracking-tight text-slate-950 leading-none mt-0.5`}>
               {speedText}
             </p>
+            <p className="text-[10px] font-mono font-bold text-red-700 mt-1 tabular-nums">
+              EXCESS: +{excessMph} mph
+            </p>
           </div>
-          <div className="text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Limit</p>
-            <p className="text-sm font-black text-rose-300 tabular-nums">30 mph</p>
+          {/* Authentic UK 30 mph speed limit sign */}
+          <div
+            aria-label="30 mph limit"
+            className="w-12 h-12 shrink-0 rounded-full bg-white border-[4px] border-red-600 shadow-sm flex items-center justify-center"
+          >
+            <span className="text-[19px] font-black tracking-tighter text-slate-950 leading-none">
+              30
+            </span>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300 border-t border-slate-800 pt-2">
-          <span className="text-slate-400">Location</span>
-          <span className="font-semibold text-slate-100 truncate">{location || 'Lion Way, Northampton'}</span>
+
+        {/* Ruled two-column official form table */}
+        <div className="border-y border-slate-900/25 divide-y divide-slate-900/15 text-[10px]">
+          <div className="grid grid-cols-2 divide-x divide-slate-900/15">
+            <div className="py-1 pr-2">
+              <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Offence</p>
+              <p className="font-mono font-bold text-slate-900 leading-tight truncate">
+                TOOLBOX IN FLIGHT (SP30)
+              </p>
+            </div>
+            <div className="py-1 pl-2">
+              <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Camera</p>
+              <p className="font-mono font-bold text-slate-900 leading-tight truncate">
+                GARTSO AUTO-FLASH
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-slate-900/15">
+            <div className="py-1 pr-2 min-w-0">
+              <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Location</p>
+              <p className="font-mono font-bold text-slate-900 leading-tight truncate" title={location || 'Lion Way, Northampton'}>
+                {location || 'Lion Way, Northampton'}
+              </p>
+            </div>
+            <div className="py-1 pl-2">
+              <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-slate-500">Date</p>
+              <p className="font-mono font-bold text-slate-900 leading-tight tabular-nums">
+                {dateText}
+              </p>
+            </div>
+          </div>
         </div>
-        <div
-          className={`rounded-xl border px-3 py-2 text-xs font-bold text-center ${
-            isBonusGo
-              ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
-              : 'border-amber-400/50 bg-amber-500/15 text-amber-100'
-          }`}
-        >
-          {isBonusGo
-            ? '🎟️ +1 BONUS GO AWARDED (max 1 extra go per round)'
-            : `🪙 +5 COINS ISSUED${capHit ? ' (extra go cap already reached)' : ''}`}
+
+        {/* Inked rubber stamp */}
+        <div className="flex justify-center py-0.5">
+          <div
+            className={`-rotate-[5deg] rounded px-3 py-1 border-2 ${
+              isBonusGo
+                ? 'border-emerald-700 text-emerald-800 bg-emerald-50/40'
+                : 'border-red-700 text-red-800 bg-red-50/40'
+            } text-center shadow-[inset_0_0_0_1px_currentColor]`}
+          >
+            <p className="text-[11px] font-black uppercase tracking-[0.14em] leading-tight">
+              {isBonusGo ? 'BONUS GO GRANTED · +1 GO' : 'ISSUED · +5 COINS'}
+            </p>
+            <p className="text-[8px] font-bold uppercase tracking-[0.12em] opacity-85 leading-tight mt-0.5">
+              {isBonusGo
+                ? 'OVER 250 MPH · MAX 1 PER ROUND'
+                : (capHit ? 'EXTRA GO CAP REACHED' : 'BEAT 250 MPH FOR +1 BONUS GO')}
+            </p>
+          </div>
         </div>
+      </div>
+
+      {/* Perforated tear line with side notches */}
+      <div className="relative flex items-center">
+        <span
+          aria-hidden="true"
+          className={`absolute -left-2 w-4 h-4 rounded-full ${notchBg} border-r border-slate-900/25`}
+        />
+        <div className="w-full border-t-2 border-dashed border-slate-900/30 mx-2.5" />
+        <span
+          aria-hidden="true"
+          className={`absolute -right-2 w-4 h-4 rounded-full ${notchBg} border-l border-slate-900/25`}
+        />
+      </div>
+
+      {/* Tear-off barcode stub */}
+      <div className={`${compact ? 'px-3.5 py-2' : 'px-4 py-2.5'} bg-[#f3ede0] rounded-b-[5px] space-y-2`}>
+        <div className="flex flex-col items-center">
+          <div
+            aria-hidden="true"
+            className="w-full max-w-[240px] h-7 opacity-90"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(90deg, #0f172a 0px, #0f172a 2px, transparent 2px, transparent 4px, #0f172a 4px, #0f172a 5px, transparent 5px, transparent 8px, #0f172a 8px, #0f172a 11px, transparent 11px, transparent 13px, #0f172a 13px, #0f172a 14px, transparent 14px, transparent 17px, #0f172a 17px, #0f172a 19px, transparent 19px, transparent 22px)',
+            }}
+          />
+          <p className="text-[9px] font-mono font-bold tracking-[0.22em] text-slate-600 mt-0.5 tabular-nums">
+            {serialNo}
+          </p>
+        </div>
+
         {actionLabel && typeof onAction === 'function' ? (
           <button
             type="button"
@@ -596,7 +708,7 @@ export function SpeedingTicketCard({
               e.stopPropagation();
               onAction();
             }}
-            className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm tracking-wide transition shadow-lg"
+            className="w-full py-2.5 rounded bg-slate-900 hover:bg-slate-800 text-amber-300 font-black text-xs uppercase tracking-[0.14em] transition shadow-md border border-slate-950"
           >
             {actionLabel}
           </button>
