@@ -905,12 +905,20 @@ function drawRecordFlag(ctx, sx, marker) {
   ctx.restore();
 }
 
-function drawFlightCoin(ctx, sx, frame = 0, customY = null) {
+function drawFlightCoin(ctx, sx, frame = 0, customY = null, sprite = null) {
   const bob = Math.sin(frame * 0.12) * 4;
   const y = (customY != null ? customY : (GROUND_Y - 52)) + bob;
   ctx.save();
   ctx.translate(sx, y);
   ctx.rotate(Math.sin(frame * 0.08) * 0.25);
+  if (sprite && sprite.width && sprite.height) {
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = 10;
+    ctx.drawImage(sprite, -16, -16, 32, 32);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+    return;
+  }
   ctx.shadowColor = '#f59e0b';
   ctx.shadowBlur = 12;
   ctx.fillStyle = '#fbbf24';
@@ -2133,9 +2141,20 @@ function drawCoach(ctx, x, y, w, h, sprite = null) {
   ctx.restore();
 }
 
-function drawSack(ctx, x, y, r) {
+function drawSack(ctx, x, y, r, sprite = null) {
   ctx.save();
   ctx.translate(x, y);
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = Math.max(30, r * 2.5);
+    const drawW = drawH * (sprite.width / sprite.height);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, drawW * 0.45, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#5b4a32';
   ctx.beginPath();
   ctx.ellipse(0, -r * 0.2, r * 1.1, r, 0, 0, Math.PI * 2);
@@ -2160,9 +2179,20 @@ function drawSack(ctx, x, y, r) {
   ctx.restore();
 }
 
-function drawCone(ctx, x, y) {
+function drawCone(ctx, x, y, sprite = null) {
   ctx.save();
   ctx.translate(x, y);
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 34;
+    const drawW = drawH * (sprite.width / sprite.height);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, drawW * 0.44, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#ea580c';
   ctx.beginPath();
   ctx.moveTo(0, -28);
@@ -2175,9 +2205,38 @@ function drawCone(ctx, x, y) {
   ctx.restore();
 }
 
-function drawDrum(ctx, x, y, spilled = false) {
+function drawDrum(ctx, x, y, spilled = false, sprite = null, puddleSprite = null) {
   ctx.save();
   ctx.translate(x, y);
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 38;
+    const drawW = drawH * (sprite.width / sprite.height);
+    if (spilled) {
+      if (puddleSprite && puddleSprite.width && puddleSprite.height) {
+        ctx.drawImage(puddleSprite, 8 - 39, -11, 78, 22);
+      } else {
+        ctx.fillStyle = 'rgba(20, 18, 8, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(8, 1, 38, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(60, 50, 15, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(14, 0, 18, 5, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.rotate(1.15);
+      ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, drawW * 0.45, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.drawImage(sprite, -drawW / 2, -drawH + 2, drawW, drawH);
+    }
+    ctx.restore();
+    return;
+  }
 
   if (spilled) {
     // Oil puddle on the road
@@ -2313,9 +2372,14 @@ function drawSmoker(ctx, x, y, frame = 0) {
   ctx.restore();
 }
 
-function drawOilSpill(ctx, x, y, frame = 0) {
+function drawOilSpill(ctx, x, y, frame = 0, sprite = null) {
   ctx.save();
   ctx.translate(x, y);
+  if (sprite && sprite.width && sprite.height) {
+    ctx.drawImage(sprite, -46, -13, 92, 26);
+    ctx.restore();
+    return;
+  }
   const shimmer = 0.08 + 0.04 * Math.sin(frame * 0.15);
   ctx.fillStyle = `rgba(15, 12, 4, ${0.7 + shimmer})`;
   ctx.beginPath();
@@ -2332,9 +2396,21 @@ function drawOilSpill(ctx, x, y, frame = 0) {
   ctx.restore();
 }
 
-function drawBird(ctx, x, y, frame = 0, dir = 1) {
+function drawBird(ctx, x, y, frame = 0, dir = 1, sprite = null) {
   ctx.save();
   ctx.translate(x, y);
+  if (sprite && sprite.width && sprite.height) {
+    const bob = Math.sin(frame * 0.35) * 3;
+    const pitch = Math.sin(frame * 0.35) * 0.08;
+    const drawW = 42;
+    const drawH = drawW * (sprite.height / sprite.width);
+    ctx.translate(0, bob);
+    ctx.scale(dir < 0 ? -1 : 1, 1);
+    ctx.rotate(pitch);
+    ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
   ctx.scale(dir, 1);
   const flap = Math.sin(frame * 0.45) * 0.55;
   // body
@@ -2367,7 +2443,7 @@ function drawBird(ctx, x, y, frame = 0, dir = 1) {
   ctx.restore();
 }
 
-function drawHotAirBalloon(ctx, x, y, frame = 0, opts = {}) {
+function drawHotAirBalloon(ctx, x, y, frame = 0, opts = {}, sprite = null) {
   const scale = Number(opts.scale) || 1;
   const color = opts.color || '#ef4444';
   const colorDark = opts.colorDark || '#b91c1c';
@@ -2377,6 +2453,22 @@ function drawHotAirBalloon(ctx, x, y, frame = 0, opts = {}) {
   ctx.save();
   ctx.translate(x, y + bob);
   ctx.scale(scale, scale);
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 78;
+    const drawW = drawH * (sprite.width / sprite.height);
+    if (!deflated) {
+      ctx.drawImage(sprite, -drawW / 2, -drawH + 16, drawW, drawH);
+    } else {
+      ctx.globalAlpha = 0.55;
+      ctx.rotate(0.25);
+      ctx.scale(1.05, 0.55);
+      ctx.drawImage(sprite, -drawW / 2, -drawH + 16, drawW, drawH);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    return;
+  }
 
   if (!deflated) {
     // Envelope
@@ -2533,6 +2625,7 @@ function drawDickSprite(ctx, sprite, x, y, frame = 0, {
   kicking = false,
   catching = false,
   running = false,
+  hasPoseSprite = false,
 } = {}) {
   if (!sprite || !sprite.width || !sprite.height) return false;
   const h = 86;
@@ -2543,7 +2636,7 @@ function drawDickSprite(ctx, sprite, x, y, frame = 0, {
   let scaleY = 1;
   if (running) {
     offsetY = -Math.abs(Math.sin(frame * 0.3)) * 4;
-    tilt = 0.07;
+    if (!hasPoseSprite) tilt = 0.07;
   }
   if (catching && !kicking) {
     scaleX = 1.04;
@@ -2551,7 +2644,7 @@ function drawDickSprite(ctx, sprite, x, y, frame = 0, {
   }
   if (kicking) {
     offsetY = -6;
-    tilt = -0.16;
+    if (!hasPoseSprite) tilt = -0.16;
   }
   ctx.save();
   ctx.translate(x, y);
@@ -5549,22 +5642,22 @@ function ToolboxKickGame({
         else if (it.type === 'sack') {
           if (isChristmas) drawChristmasSack(ctx, sx, GROUND_Y, it.r);
           else if (isHalloween) drawHalloweenSack(ctx, sx, GROUND_Y, it.r, animFrame);
-          else drawSack(ctx, sx, GROUND_Y, it.r);
+          else drawSack(ctx, sx, GROUND_Y, it.r, gfx?.img('sackCustom'));
         }
         else if (it.type === 'cone') {
           if (isChristmas) drawChristmasCone(ctx, sx, GROUND_Y);
           else if (isHalloween) drawHalloweenCone(ctx, sx, GROUND_Y);
-          else drawCone(ctx, sx, GROUND_Y);
+          else drawCone(ctx, sx, GROUND_Y, gfx?.img('coneCustom'));
         }
         else if (it.type === 'drum') {
           if (isChristmas) drawChristmasDrum(ctx, sx, GROUND_Y, Boolean(it.spilled), animFrame);
           else if (isHalloween) drawHalloweenDrum(ctx, sx, GROUND_Y, Boolean(it.spilled), animFrame);
-          else drawDrum(ctx, sx, GROUND_Y, Boolean(it.spilled));
+          else drawDrum(ctx, sx, GROUND_Y, Boolean(it.spilled), gfx?.img('drumCustom'), gfx?.img('oilPuddleCustom'));
         }
         else if (it.type === 'oilSpill') {
           if (isChristmas) drawChristmasOilSpill(ctx, sx, GROUND_Y, animFrame);
           else if (isHalloween) drawHalloweenOilSpill(ctx, sx, GROUND_Y, animFrame);
-          else drawOilSpill(ctx, sx, GROUND_Y, animFrame);
+          else drawOilSpill(ctx, sx, GROUND_Y, animFrame, gfx?.img('oilPuddleCustom'));
         }
         else if (it.type === 'smoker') {
           const bob = Math.sin(animFrame * 0.12) * 1.5;
@@ -5648,10 +5741,12 @@ function ToolboxKickGame({
           const face = catching ? (st.dickCatch.facing || 1) : 1;
           const kicking = catching && st.dickCatch.frame >= DICK_QTE_FLASH && st.dickCatch.frame < DICK_QTE_BOOT + 8;
           const spr = kicking ? 'dickKick' : (catching ? 'dickHit' : 'dickIdle');
-          const drew = drawDickSprite(ctx, gfx?.img('dickCustom'), sx, GROUND_Y, animFrame, {
+          const dickImg = kicking ? gfx?.img('dickKick') : gfx?.img('dickCustom');
+          const drew = drawDickSprite(ctx, dickImg, sx, GROUND_Y, animFrame, {
             flip: face < 0,
             kicking,
             catching: Boolean(catching),
+            hasPoseSprite: Boolean(kicking && gfx?.img('dickKick')),
           }) || gfx?.drawCharSprite(ctx, spr, sx, GROUND_Y, {
             flip: face < 0,
             scale: 1.1,
@@ -5681,7 +5776,7 @@ function ToolboxKickGame({
         else if (it.type === 'bird' && !it.hit) {
           if (isChristmas) drawChristmasBird(ctx, sx, it.y ?? (GROUND_Y - 80), animFrame, it.dir || 1);
           else if (isHalloween) drawHalloweenBird(ctx, sx, it.y ?? (GROUND_Y - 80), animFrame, it.dir || 1);
-          else drawBird(ctx, sx, it.y ?? (GROUND_Y - 80), animFrame, it.dir || 1);
+          else drawBird(ctx, sx, it.y ?? (GROUND_Y - 80), animFrame, it.dir || 1, gfx?.img('birdCustom'));
         }
         else if (it.type === 'balloon') {
           if (isChristmas) {
@@ -5707,17 +5802,17 @@ function ToolboxKickGame({
               colorDark: it.colorDark,
               bobPhase: it.bobPhase,
               hit: Boolean(it.hit),
-            });
+            }, gfx?.img('balloonCustom'));
           }
         }
         else if (it.type === 'socket10mm' && !it.collected) {
-          drawSocket10mm(ctx, sx, it.y ?? (GROUND_Y - 120), animFrame);
+          drawSocket10mm(ctx, sx, it.y ?? (GROUND_Y - 120), animFrame, gfx?.img('socket10mmCustom'));
         }
         else if (it.type === 'ramp') {
-          drawMotRamp(ctx, sx, GROUND_Y);
+          drawMotRamp(ctx, sx, GROUND_Y, gfx?.img('rampCustom'));
         }
         else if (it.type === 'wash') {
-          drawJetWash(ctx, sx, GROUND_Y, animFrame);
+          drawJetWash(ctx, sx, GROUND_Y, animFrame, gfx?.img('washCustom'));
         }
         else if (it.type === 'speedCam') {
           drawSpeedCam(ctx, sx, GROUND_Y, animFrame, Boolean(it.flashed), gfx?.img('speedCamCustom'));
@@ -5736,7 +5831,7 @@ function ToolboxKickGame({
           }
           if (isChristmas) drawChristmasFlightCoin(ctx, sx, GROUND_Y, animFrame);
           else if (isHalloween) drawHalloweenFlightCoin(ctx, sx, GROUND_Y, animFrame);
-          else drawFlightCoin(ctx, sx, animFrame, it.y ?? (GROUND_Y - 52));
+          else drawFlightCoin(ctx, sx, animFrame, it.y ?? (GROUND_Y - 52), gfx?.img('coinCustom'));
         }
         else if (it.type === 'recordFlag' && it.marker) {
           drawRecordFlag(ctx, sx, it.marker);
@@ -5749,7 +5844,8 @@ function ToolboxKickGame({
         let mechSpr = 'mechIdle';
         if (kicking) mechSpr = 'mechKick';
         else if (running) mechSpr = (Math.floor(animFrame / 6) % 2 === 0) ? 'mechWalkA' : 'mechWalkB';
-        if (!gfx?.drawCharSprite(ctx, mechSpr, mechDrawX - cam, GROUND_Y, { scale: 1.08 })) {
+        const mechBob = running ? -Math.abs(Math.sin(animFrame * 0.42)) * 5 : 0;
+        if (!gfx?.drawCharSprite(ctx, mechSpr, mechDrawX - cam, GROUND_Y, { scale: 1.1, bob: mechBob })) {
           drawMechanic(ctx, mechDrawX - cam, GROUND_Y, animFrame, { kicking, running });
         }
         if (isChristmas) {
@@ -5773,11 +5869,18 @@ function ToolboxKickGame({
         if (sx > visMinSx && sx < visMaxSx) {
           const kickingRevenge = pr.stage === 'grab' && pr.frame >= 30 && pr.frame < 42;
           const runningRevenge = pr.stage === 'walk';
-          const drewRevenge = drawDickSprite(ctx, gfx?.img('dickCustom'), sx, GROUND_Y, animFrame, {
+          const revengeImg = kickingRevenge
+            ? gfx?.img('dickKick')
+            : (runningRevenge ? gfx?.img('dickRun') : gfx?.img('dickCustom'));
+          const drewRevenge = drawDickSprite(ctx, revengeImg, sx, GROUND_Y, animFrame, {
             flip: pr.facing < 0,
             kicking: kickingRevenge,
             catching: pr.stage === 'grab',
             running: runningRevenge,
+            hasPoseSprite: Boolean(
+              (kickingRevenge && gfx?.img('dickKick'))
+              || (runningRevenge && gfx?.img('dickRun')),
+            ),
           });
           if (!drewRevenge) {
             ctx.save();

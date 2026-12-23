@@ -6,7 +6,7 @@
  *  - Speed Camera Van (flashes your exact mph + coin bonus)
  */
 
-export function drawSocket10mm(ctx, x, y, frame = 0) {
+export function drawSocket10mm(ctx, x, y, frame = 0, sprite = null) {
   const bob = Math.sin(frame * 0.14) * 5;
   const pulse = 1 + 0.12 * Math.sin(frame * 0.22);
   ctx.save();
@@ -24,26 +24,32 @@ export function drawSocket10mm(ctx, x, y, frame = 0) {
 
   ctx.save();
   ctx.rotate(Math.sin(frame * 0.1) * 0.35);
-  // Chrome/gold socket cylinder
-  const grad = ctx.createLinearGradient(-10, -8, 10, 8);
-  grad.addColorStop(0, '#fef08a');
-  grad.addColorStop(0.5, '#f59e0b');
-  grad.addColorStop(1, '#b45309');
-  ctx.fillStyle = grad;
-  ctx.strokeStyle = '#78350f';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-10, -8, 20, 16, 4);
-  ctx.fill();
-  ctx.stroke();
-  // Knurled band
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillRect(-7, -5, 4, 10);
-  // Hex mouth
-  ctx.fillStyle = '#451a03';
-  ctx.beginPath();
-  ctx.arc(6, 0, 3.2, 0, Math.PI * 2);
-  ctx.fill();
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 34;
+    const drawW = drawH * (sprite.width / sprite.height);
+    ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+  } else {
+    // Chrome/gold socket cylinder
+    const grad = ctx.createLinearGradient(-10, -8, 10, 8);
+    grad.addColorStop(0, '#fef08a');
+    grad.addColorStop(0.5, '#f59e0b');
+    grad.addColorStop(1, '#b45309');
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-10, -8, 20, 16, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Knurled band
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(-7, -5, 4, 10);
+    // Hex mouth
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.arc(6, 0, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // Micro label
@@ -60,7 +66,7 @@ export function drawSocket10mm(ctx, x, y, frame = 0) {
   ctx.restore();
 }
 
-export function drawJetWash(ctx, x, groundY, frame = 0) {
+export function drawJetWash(ctx, x, groundY, frame = 0, sprite = null) {
   ctx.save();
   ctx.translate(x, groundY);
 
@@ -69,6 +75,23 @@ export function drawJetWash(ctx, x, groundY, frame = 0) {
   ctx.beginPath();
   ctx.ellipse(0, 2, 34, 6, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 98;
+    const drawW = drawH * (sprite.width / sprite.height);
+    ctx.drawImage(sprite, -drawW / 2, -drawH + 4, drawW, drawH);
+    // Subtle animated foam puffs near the base
+    ctx.fillStyle = 'rgba(240,249,255,0.7)';
+    for (let i = 0; i < 4; i += 1) {
+      const fx = -14 + i * 10 + Math.sin(frame * 0.18 + i * 1.4) * 4;
+      const fy = -6 - ((frame * 0.7 + i * 7) % 12);
+      ctx.beginPath();
+      ctx.arc(fx, fy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
 
   // Gantry arch pillars (Country Lion blue/yellow)
   ctx.fillStyle = '#1e3a8a';
@@ -116,11 +139,23 @@ export function drawJetWash(ctx, x, groundY, frame = 0) {
   ctx.restore();
 }
 
-export function drawMotRamp(ctx, x, groundY) {
+export function drawMotRamp(ctx, x, groundY, sprite = null) {
   const w = 56;
   const h = 24;
   ctx.save();
   ctx.translate(x, groundY);
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawW = 78;
+    const drawH = drawW * (sprite.height / sprite.width);
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.beginPath();
+    ctx.ellipse(drawW * 0.5 - 8, 2, drawW * 0.45, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(sprite, -8, -drawH + 4, drawW, drawH);
+    ctx.restore();
+    return;
+  }
 
   // Shadow
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
