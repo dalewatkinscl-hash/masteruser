@@ -21,8 +21,21 @@ export const PIPES_GAME = { key: 'pipes', label: 'Daily Pipes' };
 
 export const TOOLBOX_KICK_LIVE_FROM = '2026-08-26';
 export const TOOLBOX_HALLOWEEN_LIVE_FROM = '2026-10-20';
+export const TOOLBOX_HALLOWEEN_END = '2026-11-10';
 export const TOOLBOX_CHRISTMAS_LIVE_FROM = '2026-11-11';
+export const TOOLBOX_CHRISTMAS_END = '2026-12-22';
 export const TOOLBOX_KICK_GAME = { key: 'toolboxkick', label: 'Little Dicks Toolbox' };
+
+export function getToolboxDailyTheme(dayKey) {
+  const key = String(dayKey || '').trim();
+  if (key >= TOOLBOX_CHRISTMAS_LIVE_FROM && key <= TOOLBOX_CHRISTMAS_END) {
+    return 'christmas';
+  }
+  if (key >= TOOLBOX_HALLOWEEN_LIVE_FROM && key <= TOOLBOX_HALLOWEEN_END) {
+    return 'halloween';
+  }
+  return 'biomes';
+}
 
 /** Live on Fun from this London day key. */
 export const WANTED_LIVE_FROM = '2026-09-08';

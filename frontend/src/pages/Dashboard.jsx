@@ -13,6 +13,7 @@ import LanguageSwitcher from '../components/LanguageSwitcher';
 import DigitalClock from '../components/DigitalClock';
 import KudosWelcomeModal from '../components/KudosWelcomeModal';
 import PortalAnnouncementModal, { isAnnouncementTrackingOwner } from '../components/PortalAnnouncementModal';
+import OnboardingOwnerNotice from '../components/OnboardingOwnerNotice';
 import CoinAwardToaster from '../components/CoinAwardToaster';
 import KawaiiDecor from '../components/KawaiiDecor';
 import RolePreviewToolbar from '../components/RolePreviewToolbar';
@@ -732,6 +733,7 @@ function DashboardShell() {
         <QuickSearchModal />
         <KudosWelcomeModal uid={user?.uid} />
         <PortalAnnouncementModal uid={realUser?.uid || user?.uid} />
+        <OnboardingOwnerNotice uid={realUser?.uid || user?.uid} />
         <CoinAwardToaster />
       </div>
     </div>

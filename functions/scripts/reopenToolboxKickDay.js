@@ -147,9 +147,16 @@ async function main() {
   const force = args.includes('--force');
   const nameIdx = args.findIndex((a) => a === '--name');
   const nameFilter = nameIdx >= 0 ? String(args[nameIdx + 1] || '').trim().toLowerCase() : '';
+  const reasonIdx = args.findIndex((a) => a === '--reason');
+  const customReason = reasonIdx >= 0 ? String(args[reasonIdx + 1] || '').trim() : '';
   const dayKey = String(
-    args.find((a, i) => a !== '--force' && a !== '--name' && !(nameIdx >= 0 && i === nameIdx + 1))
-      || londonDayKey(),
+    args.find((a, i) => (
+      a !== '--force'
+      && a !== '--name'
+      && a !== '--reason'
+      && !(nameIdx >= 0 && i === nameIdx + 1)
+      && !(reasonIdx >= 0 && i === reasonIdx + 1)
+    )) || londonDayKey(),
   ).trim();
   const conf = JSON.parse(fs.readFileSync(CONF, 'utf8'));
   let token = await refreshAccessToken(conf);
@@ -219,7 +226,7 @@ async function main() {
         forfeited: { booleanValue: false },
         forfeitReason: { nullValue: null },
         bonusReopenAt: { timestampValue: stamp },
-        bonusReopenReason: { stringValue: `bonus-extra-go-${dayKey}` },
+        bonusReopenReason: { stringValue: customReason || `biome-update-${dayKey}` },
         updatedAt: { timestampValue: stamp },
       },
     };

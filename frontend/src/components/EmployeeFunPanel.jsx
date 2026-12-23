@@ -8,8 +8,7 @@ import PageSpinner from './PageSpinner';
 import {
   PERMANENT_FUN_FROM,
   FUN_GAME_ROSTER,
-  TOOLBOX_HALLOWEEN_LIVE_FROM,
-  TOOLBOX_CHRISTMAS_LIVE_FROM,
+  getToolboxDailyTheme,
   getFunRotationForDay,
   setClientRotationSettings,
 } from '../lib/funRotation';
@@ -619,11 +618,12 @@ export default function EmployeeFunPanel({ currentUserUid, isAdmin = false }) {
     },
     toolboxkick: {
       id: 'toolboxkick',
-      title: todayKey >= TOOLBOX_CHRISTMAS_LIVE_FROM
-        ? '🎄 Little Dicks Toolbox · Miracle on Lion Way'
-        : todayKey >= TOOLBOX_HALLOWEEN_LIVE_FROM
-          ? '🎃 Little Dicks Toolbox · Nightmare on Lion Way'
-          : 'Little Dicks Toolbox',
+      title: (() => {
+        const theme = getToolboxDailyTheme(todayKey);
+        if (theme === 'christmas') return '🎄 Little Dicks Toolbox · Miracle on Lion Way';
+        if (theme === 'halloween') return '🎃 Little Dicks Toolbox · Nightmare on Lion Way';
+        return 'Little Dicks Toolbox';
+      })(),
       render: () => (
         <ToolboxKickDailyPanel
           currentUserUid={currentUserUid}

@@ -745,6 +745,16 @@
         "region": "europe-west2"
       },
       {
+        "source": "/api/claimToolboxKickBounty",
+        "function": "claimToolboxKickBounty",
+        "region": "europe-west2"
+      },
+      {
+        "source": "/api/toolboxKickCosmetics",
+        "function": "toolboxKickCosmetics",
+        "region": "europe-west2"
+      },
+      {
         "source": "/api/activateToolboxSuperRage",
         "function": "activateToolboxSuperRage",
         "region": "europe-west2"

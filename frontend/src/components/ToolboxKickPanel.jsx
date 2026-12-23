@@ -5,11 +5,51 @@ import { TOOLBOX_KICK_LIVE_FROM } from '../lib/funRotation';
 import {
   TOOLBOX_V2_FEATURE_LIST,
   FLIGHT_COIN_AMOUNT,
+  daySeed,
   buildFlightCoinPlan,
   buildRecordMarkers,
   sampleWind,
   windProfileForAttempt,
 } from '../utils/toolboxKickV2';
+import {
+  getDailyYardForecast,
+  getDailyBounties,
+  HIGHLIGHT_BADGE_META,
+} from '../utils/toolboxKickDaily';
+import {
+  getBiomeAtKm,
+  drawBiomeWorldBackground,
+  drawBiomeHudPill,
+} from '../utils/toolboxKickBiomes';
+import {
+  drawSocket10mm,
+  drawJetWash,
+  drawMotRamp,
+  drawSpeedCam,
+  socket10mmGrade,
+  jetWashGrade,
+  motRampGrade,
+  speedCamGrade,
+} from '../utils/toolboxKickProps';
+import {
+  TOOLBOX_SKINS,
+  TOOLBOX_TRAILS,
+  drawCustomToolbox,
+  emitCosmeticTrail,
+  drawCosmeticTrail,
+} from '../utils/toolboxKickCosmetics';
+import {
+  PEGGLE_TARGET_SPECS,
+  PEGGLE_APPROACH_TRIGGER_DIST,
+  findIncomingPeggleTarget,
+  createPeggleApproachFx,
+  createPegglePostHitFx,
+  promotePeggleFxToHit,
+  stepPeggleFx,
+  drawPeggleOverlay,
+  playPeggleSfx,
+  preloadPeggleSfx,
+} from '../utils/toolboxKickPeggle';
 import { createToolboxKickGfx, TOOLBOX_KICK_GFX_ENABLED } from '../utils/toolboxKickGfx';
 import {
   playHalloweenSfx,
@@ -49,8 +89,22 @@ import {
   drawChristmasChelleOverlay,
   drawChristmasDickOverlay,
 } from '../utils/toolboxKickChristmas';
-import { GameUiBadge, GameUiButton, GameUiPanel } from './gameUi';
-import { TOOLBOX_HALLOWEEN_LIVE_FROM, TOOLBOX_CHRISTMAS_LIVE_FROM } from '../lib/funRotation';
+import { GameUiButton, GameUiPanel } from './gameUi';
+import {
+  ToolboxWindowFrame,
+  ToolboxTopBar,
+  ToolboxBriefDrawer,
+  ToolboxShopDrawer,
+  ToolboxModeStage,
+  ToolboxScorecardStage,
+  ToolboxActionDock,
+  SpeedingTicketCard,
+} from './ToolboxKickChrome';
+import {
+  TOOLBOX_HALLOWEEN_LIVE_FROM,
+  TOOLBOX_CHRISTMAS_LIVE_FROM,
+  getToolboxDailyTheme,
+} from '../lib/funRotation';
 
 /**
  * Seasonal theme activation dates on normal daily Fun (London day keys).
@@ -62,7 +116,7 @@ const GUI_FONT_DISPLAY = '"Kenney Future", "Kenney Future Narrow", Kenney Future
 
 /**
  * Toolbox Kick — Kitten Cannon–style.
- * Space ×2: lock power, then lock angle (~45Â° ideal). Kick the toolbox past coaches.
+ * Space ×2: lock power, then lock angle (~45° ideal). Kick the toolbox past coaches.
  * Competitive Fun: one round per day (all-or-nothing or 3 goes); distance leaderboard.
  */
 
@@ -98,6 +152,7 @@ function captureToolboxRenderPose(st) {
     boxY: Number(box.y) || GROUND_Y - 12,
     boxRot: Number(box.rot) || 0,
     camX: Number(st?.camX) || 0,
+    sceneryX: Number(st?.sceneryX) || 0,
     zoom: Number(st?.zoom) || 1,
     mechX: Number(st?.mechX) || MECH_START_X,
   };
@@ -112,6 +167,7 @@ function lerpToolboxRenderPose(prev, curr, alpha) {
     boxY: prev.boxY + (curr.boxY - prev.boxY) * t,
     boxRot: prev.boxRot + (curr.boxRot - prev.boxRot) * t,
     camX: prev.camX + (curr.camX - prev.camX) * t,
+    sceneryX: prev.sceneryX + (curr.sceneryX - prev.sceneryX) * t,
     zoom: prev.zoom + (curr.zoom - prev.zoom) * t,
     mechX: prev.mechX + (curr.mechX - prev.mechX) * t,
   };
@@ -212,7 +268,7 @@ const CHELLE_FROM_X = BOX_REST_X + 22 * 1000 * PX_PER_METRE;
 /** Sea-level-ish: mph ÷ this ≈ Mach. */
 const MPH_PER_MACH = 767.269;
 const MACH_DISPLAY_FROM_MPH = 250;
-/** How far the camera can pull out at top speed. */
+/** Legacy constant kept for prop altitude bounds. */
 const MIN_ZOOM = 0.42;
 /** Oil spill coating, birds, Julies Car and the Little Dick cameo — live everywhere. */
 export const TOOLBOX_NEW_PROPS_LIVE = true;
@@ -411,6 +467,10 @@ const HIT_TALLY_ORDER = [
   'chelle',
   'littleDick',
   'oilSpill',
+  'socket10mm',
+  'ramp',
+  'wash',
+  'speedCam',
   'flightCoin',
 ];
 
@@ -426,6 +486,10 @@ const HIT_TALLY_LABELS = {
   chelle: 'Chelle',
   littleDick: 'Little Dick',
   oilSpill: 'Oil',
+  socket10mm: '10mm',
+  ramp: 'MOT Ramp',
+  wash: 'Jet Wash',
+  speedCam: 'Speed Cam',
   flightCoin: 'Coin',
 };
 
@@ -441,6 +505,10 @@ const HIT_TALLY_LABELS_HALLOWEEN = {
   chelle: 'Witch Chelle',
   littleDick: 'Count Dickula',
   oilSpill: 'Slime',
+  socket10mm: '10mm',
+  ramp: 'MOT Ramp',
+  wash: 'Jet Wash',
+  speedCam: 'Speed Cam',
   flightCoin: 'Candy',
 };
 
@@ -456,6 +524,10 @@ const HIT_TALLY_LABELS_CHRISTMAS = {
   chelle: 'Elf Chelle',
   littleDick: 'Santa Dick',
   oilSpill: 'Black Ice',
+  socket10mm: '10mm',
+  ramp: 'MOT Ramp',
+  wash: 'Jet Wash',
+  speedCam: 'Speed Cam',
   flightCoin: 'Gold Star',
 };
 
@@ -760,7 +832,7 @@ function drawWindSock(ctx, wind, frame = 0) {
   ctx.arc(0, -28, 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Sock cone pointed with the wind (0Â° = +x / downrange)
+  // Sock cone pointed with the wind (0° = +x / downrange)
   const rad = ((angleDeg + flap * 25) * Math.PI) / 180;
   ctx.save();
   ctx.rotate(rad);
@@ -833,9 +905,9 @@ function drawRecordFlag(ctx, sx, marker) {
   ctx.restore();
 }
 
-function drawFlightCoin(ctx, sx, frame = 0) {
+function drawFlightCoin(ctx, sx, frame = 0, customY = null) {
   const bob = Math.sin(frame * 0.12) * 4;
-  const y = GROUND_Y - 52 + bob;
+  const y = (customY != null ? customY : (GROUND_Y - 52)) + bob;
   ctx.save();
   ctx.translate(sx, y);
   ctx.rotate(Math.sin(frame * 0.08) * 0.25);
@@ -853,7 +925,96 @@ function drawFlightCoin(ctx, sx, frame = 0) {
   ctx.font = '900 14px Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Â£', 0, 1);
+  ctx.fillText('£', 0, 1);
+  ctx.restore();
+}
+
+function drawChaseTickers(ctx, targets, distanceM, frame = 0) {
+  if (!Array.isArray(targets) || targets.length === 0) return;
+
+  const compact = targets.length >= 3;
+  const arrowW = compact ? 14 : 16;
+  const arrowH = compact ? 20 : 24;
+  const padX = compact ? 10 : 12;
+  const cardH = compact ? 36 : 42;
+  const gapY = 7;
+  const labelFont = compact
+    ? '800 9px Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif'
+    : '800 10px Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif';
+  const distFont = compact
+    ? '900 15px Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif'
+    : '900 18px Kenney Future Narrow, Kenney Future, system-ui, Segoe UI, sans-serif';
+
+  const totalH = targets.length * cardH + (targets.length - 1) * gapY;
+  const startY = clamp(232 - totalH / 2, STAT_BAR_H + 86, GROUND_Y - 12 - totalH);
+
+  ctx.save();
+  targets.forEach((t, idx) => {
+    const gap = Math.max(0, Math.floor(Number(t.distanceM) - distanceM));
+    const label = String(t.label || 'CHASING').toUpperCase();
+    const distText = formatDistance(gap);
+    const closing = gap < 300;
+    const accent = closing ? '#fbbf24' : (t.accent || '#38bdf8');
+    const glow = closing ? '#f59e0b' : (t.glow || '#0ea5e9');
+    const border = closing ? 'rgba(251,191,36,0.8)' : (t.border || 'rgba(56,189,248,0.62)');
+    const bob = Math.sin(frame * 0.18 + idx * 0.7) * 3;
+
+    ctx.font = labelFont;
+    const labelW = ctx.measureText(label).width;
+    ctx.font = distFont;
+    const distW = ctx.measureText(distText).width;
+
+    const innerW = Math.max(labelW, distW) + padX * 2;
+    const cardTop = startY + idx * (cardH + gapY);
+    const cy = cardTop + cardH / 2;
+    const tipX = W - 12 + bob;
+    const cardRight = tipX - arrowW - 4;
+    const cardLeft = cardRight - innerW;
+
+    // Badge card
+    ctx.fillStyle = 'rgba(11,18,32,0.82)';
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.75;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = closing ? 12 : 6;
+    ctx.beginPath();
+    ctx.roundRect(cardLeft, cardTop, innerW, cardH, compact ? 8 : 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Top label (right-aligned)
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.font = labelFont;
+    ctx.fillStyle = 'rgba(226,232,240,0.9)';
+    ctx.fillText(label, cardRight - padX, cardTop + (compact ? 5 : 6));
+
+    // Distance countdown (right-aligned, glowing accent)
+    ctx.textBaseline = 'bottom';
+    ctx.font = distFont;
+    ctx.fillStyle = accent;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = closing ? 12 : 8;
+    ctx.fillText(distText, cardRight - padX, cardTop + cardH - (compact ? 3 : 4));
+    ctx.shadowBlur = 0;
+
+    // Right-pointing arrow head
+    ctx.fillStyle = accent;
+    ctx.strokeStyle = 'rgba(11,18,32,0.9)';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = closing ? 12 : 6;
+    ctx.beginPath();
+    ctx.moveTo(tipX, cy);
+    ctx.lineTo(tipX - arrowW, cy - arrowH / 2);
+    ctx.lineTo(tipX - arrowW + 4, cy);
+    ctx.lineTo(tipX - arrowW, cy + arrowH / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  });
   ctx.restore();
 }
 
@@ -899,9 +1060,27 @@ function drawDickQtePrompt(ctx, catchSt, frame = 0) {
   if (!catchSt || catchSt.qteResolved) return;
   const f = catchSt.frame || 0;
   const open = dickQteWindowOpen(catchSt);
+  const remaining = open
+    ? clamp(1 - (f - DICK_QTE_OPEN) / Math.max(1, DICK_QTE_CLOSE - DICK_QTE_OPEN), 0, 1)
+    : (f < DICK_QTE_OPEN ? 1 : 0);
   const pulse = 1 + 0.08 * Math.sin(frame * 0.35);
+  const ringColor = remaining > 0.55 ? '#22c55e' : remaining > 0.28 ? '#f59e0b' : '#ef4444';
   ctx.save();
   ctx.translate(W * 0.5, H * 0.42);
+  if (open) {
+    // Visual shrinking countdown ring
+    ctx.strokeStyle = 'rgba(15,23,42,0.75)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remaining);
+    ctx.stroke();
+  }
   ctx.scale(pulse, pulse);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1044,9 +1223,15 @@ const BALLOON_COLORS = [
 function appendProps(items, fromX, toX, next, features = {}) {
   const newProps = Boolean(features.newProps);
   const skipRare = Boolean(features.skipRare);
+  const forecast = features.forecast || null;
+  const smokerMult = Number(forecast?.smokerRateMult) || 1;
+  const sackMult = Number(forecast?.sackRateMult) || 1;
+  const rampMult = Number(forecast?.rampRateMult) || 1;
+  const washMult = Number(forecast?.washRateMult) || 1;
   let x = Math.max(fromX, 0);
   while (x < toX) {
     const dens = slowdownDensityAtKm(kmAtWorldX(x));
+    const kmHere = kmAtWorldX(x);
     if (next() < dens.skipChance) {
       x += 140 + next() * 480;
       continue;
@@ -1088,13 +1273,57 @@ function appendProps(items, fromX, toX, next, features = {}) {
       continue;
     }
     // Smoking driver — peak 4–10 km, then dwindles
-    if (!skipRare && x >= SMOKER_FROM_X && next() < smokerSpawnChance(kmAtWorldX(x))) {
+    if (!skipRare && x >= SMOKER_FROM_X && next() < smokerSpawnChance(kmHere) * smokerMult) {
       items.push({
         type: 'smoker',
         x,
         id: `smoker-${items.length}-${x | 0}`,
       });
       x += 400 + next() * 700;
+      continue;
+    }
+    // Ultra-rare Lost 10mm Socket — from 2 km, floating across altitudes
+    if (!skipRare && newProps && kmHere >= 2 && next() < 0.012) {
+      items.push({
+        type: 'socket10mm',
+        x,
+        y: GROUND_Y - (45 + next() * 165),
+        slot: 100 + (Math.floor(kmHere) % 28),
+        id: `socket10mm-${items.length}-${x | 0}`,
+      });
+      x += 340 + next() * 460;
+      continue;
+    }
+    // Rare Speed Camera Van — from 1.5 km
+    if (!skipRare && newProps && kmHere >= 1.5 && next() < 0.014) {
+      items.push({
+        type: 'speedCam',
+        x,
+        slot: 150 + (Math.floor(kmHere) % 28),
+        flashed: false,
+        id: `speedCam-${items.length}-${x | 0}`,
+      });
+      x += 420 + next() * 520;
+      continue;
+    }
+    // MOT Workshop Ramp — comeback launcher for low ground slides
+    if (newProps && next() < 0.022 * rampMult) {
+      items.push({
+        type: 'ramp',
+        x,
+        id: `ramp-${items.length}-${x | 0}`,
+      });
+      x += 220 + next() * 260;
+      continue;
+    }
+    // Coach Jet Wash — cleans oil & blasts forward
+    if (newProps && next() < 0.018 * washMult) {
+      items.push({
+        type: 'wash',
+        x,
+        id: `wash-${items.length}-${x | 0}`,
+      });
+      x += 240 + next() * 300;
       continue;
     }
     // Hot-air balloons — airborne slowdown from 1,000 km; denser thereafter.
@@ -1143,7 +1372,7 @@ function appendProps(items, fromX, toX, next, features = {}) {
         id: `coach-${items.length}-${x | 0}`,
       });
       x += 140 + next() * 200;
-    } else if (roll < dens.coachBias + 0.24) {
+    } else if (roll < dens.coachBias + 0.24 * sackMult) {
       items.push({
         type: 'sack',
         x,
@@ -1151,10 +1380,10 @@ function appendProps(items, fromX, toX, next, features = {}) {
         id: `sack-${items.length}-${x | 0}`,
       });
       x += 70 + next() * 160;
-    } else if (roll < dens.coachBias + 0.44) {
+    } else if (roll < dens.coachBias + 0.24 * sackMult + 0.2) {
       items.push({ type: 'cone', x, id: `cone-${items.length}-${x | 0}` });
       x += 50 + next() * 110;
-    } else if (roll < dens.coachBias + 0.6) {
+    } else if (roll < dens.coachBias + 0.24 * sackMult + 0.36) {
       items.push({
         type: 'drum',
         x,
@@ -1186,6 +1415,7 @@ function ensurePropsAhead(st, lookAheadX) {
     const target = st.propCursor + CHUNK_SIZE;
     st.propCursor = appendProps(st.items, st.propCursor, target, st.rng, {
       newProps: st.newProps,
+      forecast: st.yardForecast,
     });
   }
 }
@@ -1272,6 +1502,8 @@ function cullDistantProps(st, box) {
   }
 }
 
+const FLIGHT_COIN_ALTITUDES = [GROUND_Y - 58, GROUND_Y - 195, GROUND_Y - 345];
+
 function ensureFlightCoinsNear(st, boxX) {
   if (!st?.v2 || !Array.isArray(st.flightCoinPlan)) return;
   if (!st.collectedCoinSlots) st.collectedCoinSlots = new Set();
@@ -1279,14 +1511,18 @@ function ensureFlightCoinsNear(st, boxX) {
     if (st.collectedCoinSlots.has(coin.slot)) continue;
     const x = BOX_REST_X + coin.km * 1000 * PX_PER_METRE;
     if (x < boxX - 500 || x > boxX + AHEAD_BUFFER + 800) continue;
-    const id = `flight-coin-${coin.slot}`;
-    if (st.items.some((it) => it.id === id)) continue;
-    st.items.push({
-      type: 'flightCoin',
-      x,
-      amount: coin.amount || FLIGHT_COIN_AMOUNT,
-      slot: coin.slot,
-      id,
+    FLIGHT_COIN_ALTITUDES.forEach((y, altIdx) => {
+      const id = `flight-coin-${coin.slot}-${altIdx}`;
+      if (st.items.some((it) => it.id === id)) return;
+      st.items.push({
+        type: 'flightCoin',
+        x,
+        y,
+        altIdx,
+        amount: coin.amount || FLIGHT_COIN_AMOUNT,
+        slot: coin.slot,
+        id,
+      });
     });
   }
 }
@@ -1300,19 +1536,29 @@ function ensurePropsAround(st, box) {
   cullDistantProps(st, box);
 }
 
-/** Dev sandbox — drop a rare prop just downrange of the toolbox. */
+/** Dev sandbox — drop a prop just downrange of the toolbox. */
 function spawnDevPropAhead(st, type) {
   const baseX = st.phase === PHASE.FLIGHT && st.box ? st.box.x : BOX_REST_X;
   const spawnX = baseX + 480;
   st.items = st.items.filter((it) => !(it.type === type && Math.abs(it.x - spawnX) < 320));
+  const extra = type === 'socket10mm'
+    ? { y: GROUND_Y - 120, slot: 120 + (Date.now() % 8) }
+    : type === 'speedCam'
+      ? { slot: 170 + (Date.now() % 8), flashed: false }
+      : {};
   st.items.push({
     type,
     x: spawnX,
+    ...extra,
     id: `dev-${type}-${spawnX | 0}-${Date.now()}`,
   });
   if (type === 'macan') st.message = 'CHEAT · Julies Car spawned ahead';
   else if (type === 'chelle') st.message = 'CHEAT · Chelle spawned ahead';
   else if (type === 'littleDick') st.message = 'CHEAT · Little Dick spawned ahead';
+  else if (type === 'socket10mm') st.message = 'CHEAT · Lost 10mm socket spawned ahead';
+  else if (type === 'ramp') st.message = 'CHEAT · MOT Ramp spawned ahead';
+  else if (type === 'wash') st.message = 'CHEAT · Coach Jet Wash spawned ahead';
+  else if (type === 'speedCam') st.message = 'CHEAT · Speed Camera van spawned ahead';
   else st.message = `CHEAT · ${type} spawned ahead`;
 }
 
@@ -1389,18 +1635,18 @@ function gradeAngle(deg) {
   const off = Math.abs(45 - deg);
   const pct = Math.round(clamp(100 - off * 4, 0, 100));
   if (off <= 1) {
-    return { label: 'Perfect!', sub: `${deg.toFixed(0)}Â° ANGLE`, gold: true, color: '#fbbf24', glow: '#f59e0b' };
+    return { label: 'Perfect!', sub: `${deg.toFixed(0)}° ANGLE`, gold: true, color: '#fbbf24', glow: '#f59e0b' };
   }
   if (off <= 3) {
-    return { label: 'Excellent!', sub: `${deg.toFixed(0)}Â° ANGLE`, gold: false, color: '#e9d5ff', glow: '#a855f7' };
+    return { label: 'Excellent!', sub: `${deg.toFixed(0)}° ANGLE`, gold: false, color: '#e9d5ff', glow: '#a855f7' };
   }
   if (off <= 7) {
-    return { label: 'Great!', sub: `${deg.toFixed(0)}Â° ANGLE`, gold: false, color: '#bae6fd', glow: '#0ea5e9' };
+    return { label: 'Great!', sub: `${deg.toFixed(0)}° ANGLE`, gold: false, color: '#bae6fd', glow: '#0ea5e9' };
   }
   if (off <= 14) {
-    return { label: 'Good', sub: `${deg.toFixed(0)}Â° ANGLE`, gold: false, color: '#bbf7d0', glow: '#22c55e' };
+    return { label: 'Good', sub: `${deg.toFixed(0)}° ANGLE`, gold: false, color: '#bbf7d0', glow: '#22c55e' };
   }
-  return { label: 'Off', sub: `${deg.toFixed(0)}Â° · want 45Â°`, gold: false, color: '#cbd5e1', glow: '#64748b', pct };
+  return { label: 'Off', sub: `${deg.toFixed(0)}° · want 45°`, gold: false, color: '#cbd5e1', glow: '#64748b', pct };
 }
 
 function isPerfectPower(power01) {
@@ -2812,47 +3058,6 @@ function RpgPopup({ popup }) {
   );
 }
 
-function EnergyDrinkBanner({ practice = false, superRage = null, alreadyDone = false }) {
-  if (practice) {
-    return (
-      <GameUiPanel title="Dick’s energy drink · practice" header="green" dark>
-        <p className="text-xs text-slate-200 leading-relaxed">
-          Free to try here. In the real daily game you get <span className="text-white font-medium">one drink per week</span>
-          {' '}(+80% launch speed on one kick). Everyone’s fridge refills on Monday.
-        </p>
-      </GameUiPanel>
-    );
-  }
-
-  const ready = Boolean(superRage?.available);
-  const refill = superRage?.refillDayKey || 'Monday';
-
-  return (
-    <GameUiPanel
-      title={ready ? 'Dick’s energy drink · ready' : 'Dick’s energy drink · empty'}
-      header={ready ? 'red' : 'grey'}
-      dark
-    >
-      <p className="text-xs text-slate-200 leading-relaxed">
-        {ready ? (
-          <>
-            One can this week. Tap <span className="text-white font-medium">Drink energy drink</span> before a kick
-            for <span className="text-white font-medium">+80% speed</span> on that kick only.
-            After that it’s gone until Monday — same for everyone.
-          </>
-        ) : (
-          <>
-            You’ve already had this week’s can
-            {alreadyDone ? ' (or it’s used up)' : ''}.
-            {' '}Everyone gets a fresh energy drink on <span className="text-white font-medium">Monday</span>
-            {refill && refill !== 'Monday' ? ` (${refill})` : ''}.
-          </>
-        )}
-      </p>
-    </GameUiPanel>
-  );
-}
-
 function ToolboxKickGame({
   mode = 'careful',
   onChangeMode,
@@ -2875,6 +3080,24 @@ function ToolboxKickGame({
   halloween = false,
   /** Christmas theme ("Miracle on Lion Way") — sandbox / seasonal mode. */
   christmas = false,
+  /** World Biomes 3.0 extras */
+  yardForecast = null,
+  bounties = null,
+  claimedBounties = null,
+  onClaimBounty = null,
+  leaderboard = null,
+  personalBestM = 0,
+  worldRecord = null,
+  currentUserUid = null,
+  cosmetics = null,
+  activeDrawer = null,
+  onToggleDrawer = null,
+  drawerOverlay = null,
+  practice = false,
+  practiceTheme = 'biomes',
+  onPracticeTheme = null,
+  seasonalLabel = null,
+  runNotice = '',
 }) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
@@ -2898,6 +3121,16 @@ function ToolboxKickGame({
   const dayKeyRef = useRef(dayKey || getLondonDayKey());
   const markersRef = useRef(Array.isArray(recordMarkers) ? recordMarkers : []);
   const onFlightCoinRef = useRef(onFlightCoin);
+  const yardForecastRef = useRef(yardForecast || getDailyYardForecast(dayKey || getLondonDayKey()));
+  const bountiesRef = useRef(Array.isArray(bounties) ? bounties : getDailyBounties(dayKey || getLondonDayKey()));
+  const claimedBountiesRef = useRef(new Set(Array.isArray(claimedBounties) ? claimedBounties : []));
+  const onClaimBountyRef = useRef(onClaimBounty);
+  const leaderboardRef = useRef(Array.isArray(leaderboard) ? leaderboard : []);
+  const personalBestMRef = useRef(Math.max(0, Math.floor(Number(personalBestM) || 0)));
+  const worldRecordRef = useRef(worldRecord || null);
+  const currentUserUidRef = useRef(currentUserUid || null);
+  const cosmeticsRef = useRef(cosmetics || { equippedSkin: 'classic', equippedTrail: 'classic' });
+  const trailParticlesRef = useRef([]);
   const caughtCheatingRef = useRef(caughtCheating);
   const punishedRef = useRef(punished);
   const onRoundCompleteRef = useRef(onRoundComplete);
@@ -2923,6 +3156,8 @@ function ToolboxKickGame({
   const [haHaFlash, setHaHaFlash] = useState(false);
   /** Little Dick QTE HUD: null | 'ready' | 'go' */
   const [qteFlash, setQteFlash] = useState(null);
+  const [qteProgress, setQteProgress] = useState(1);
+  const [attemptStrip, setAttemptStrip] = useState([]);
   const [cheatPunished, setCheatPunished] = useState(false);
   const [roundDone, setRoundDone] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -2947,6 +3182,7 @@ function ToolboxKickGame({
   const [gfxReady, setGfxReady] = useState(false);
   /** Pre-kick: choice | rolling | result | null (hidden once power starts). */
   const [fortuneUi, setFortuneUi] = useState({ mode: 'choice', d1: 1, d2: 1, rolling: false });
+  const [speedTicketUi, setSpeedTicketUi] = useState(null);
   const fortuneTimerRef = useRef(null);
   const fortuneSpinRef = useRef(null);
   /** Ignore Space/tap briefly after dice dismiss so that click doesn't lock power. */
@@ -2965,6 +3201,7 @@ function ToolboxKickGame({
     if (!gfx) return undefined;
     let cancelled = false;
     gfx.setMuted(sfxMuted);
+    preloadPeggleSfx();
     gfx.preload().then((ok) => {
       if (!cancelled) setGfxReady(Boolean(ok));
     });
@@ -2976,6 +3213,7 @@ function ToolboxKickGame({
   useEffect(() => {
     sfxMutedRef.current = Boolean(sfxMuted);
     gfxRef.current?.setMuted(sfxMuted);
+    if (sfxMuted) playPeggleSfx('stop');
     try {
       localStorage.setItem('toolbox-kick-sfx-muted', sfxMuted ? '1' : '0');
     } catch {
@@ -3042,7 +3280,7 @@ function ToolboxKickGame({
     }
     const gfx = gfxRef.current;
     gfx?.unlock();
-    gfx?.play('select');
+    gfx?.play('dice', { vol: 0.9 });
     st.message = 'Rolling the Dice of Fortune…';
     setHud((h) => ({ ...h, message: st.message }));
     setFortuneUi({ mode: 'rolling', d1: 1, d2: 1, rolling: true });
@@ -3107,6 +3345,42 @@ function ToolboxKickGame({
   useEffect(() => {
     onFlightCoinRef.current = onFlightCoin;
   }, [onFlightCoin]);
+
+  useEffect(() => {
+    yardForecastRef.current = yardForecast || getDailyYardForecast(dayKey || getLondonDayKey());
+  }, [yardForecast, dayKey]);
+
+  useEffect(() => {
+    bountiesRef.current = Array.isArray(bounties) ? bounties : getDailyBounties(dayKey || getLondonDayKey());
+  }, [bounties, dayKey]);
+
+  useEffect(() => {
+    claimedBountiesRef.current = new Set(Array.isArray(claimedBounties) ? claimedBounties : []);
+  }, [claimedBounties]);
+
+  useEffect(() => {
+    onClaimBountyRef.current = onClaimBounty;
+  }, [onClaimBounty]);
+
+  useEffect(() => {
+    leaderboardRef.current = Array.isArray(leaderboard) ? leaderboard : [];
+  }, [leaderboard]);
+
+  useEffect(() => {
+    personalBestMRef.current = Math.max(0, Math.floor(Number(personalBestM) || 0));
+  }, [personalBestM]);
+
+  useEffect(() => {
+    worldRecordRef.current = worldRecord || null;
+  }, [worldRecord]);
+
+  useEffect(() => {
+    currentUserUidRef.current = currentUserUid || null;
+  }, [currentUserUid]);
+
+  useEffect(() => {
+    cosmeticsRef.current = cosmetics || { equippedSkin: 'classic', equippedTrail: 'classic' };
+  }, [cosmetics]);
 
   useEffect(() => {
     caughtCheatingRef.current = Boolean(caughtCheating);
@@ -3232,6 +3506,8 @@ function ToolboxKickGame({
   ]);
 
   const initShot = useCallback((opts = {}) => {
+    playPeggleSfx('stop');
+    setSpeedTicketUi(null);
     const keepBest = typeof opts === 'boolean' ? opts : opts.keepBest !== false;
     const attempt = typeof opts === 'object' && opts.attempt ? opts.attempt : 1;
     const roundBest = typeof opts === 'object' && opts.freshRound
@@ -3243,20 +3519,43 @@ function ToolboxKickGame({
         ? opts.attemptDistances
         : []);
     const best = keepBest ? readToolboxBest() : 0;
-    const rng = makeRng(Date.now() ^ (Math.random() * 1e9));
+    const windDayKey = dayKeyRef.current || getLondonDayKey();
+    const activeForecast = yardForecastRef.current || getDailyYardForecast(windDayKey);
+    // Shared daily course per attempt (same fair steady wind & forecast on all 3 goes,
+    // without freezing identical trajectories on back-to-back 100%/45° kicks).
+    const rng = competitiveRef.current
+      ? makeRng(daySeed(windDayKey, `daily-course-a${attempt}`))
+      : makeRng(Date.now() ^ (Math.random() * 1e9));
     const items = [];
     const startX = 380 + rng() * 220;
     const newProps = TOOLBOX_NEW_PROPS_LIVE;
-    const propCursor = appendProps(items, startX, startX + CHUNK_SIZE, rng, { newProps });
+    const propCursor = appendProps(items, startX, startX + CHUNK_SIZE, rng, {
+      newProps,
+      forecast: activeForecast,
+    });
     const sandboxV2 = Boolean(v2Ref.current && devCheatsRef.current);
-    const attempts = modeRef.current === 'allOrNothing'
+    const bonusGoGranted = opts.freshRound
+      ? false
+      : Boolean(opts.bonusGoGranted ?? stateRef.current?.bonusGoGranted);
+    const roundMaxFlashMph = opts.freshRound
+      ? 0
+      : Math.max(0, Math.round(Number(opts.roundMaxFlashMph ?? stateRef.current?.roundMaxFlashMph) || 0));
+    const roundFlashLocation = opts.freshRound
+      ? ''
+      : String(opts.roundFlashLocation ?? stateRef.current?.roundFlashLocation ?? '');
+    const baseAttempts = modeRef.current === 'allOrNothing'
       ? 1
       : (sandboxV2 ? MAX_ATTEMPTS_DEV_V2 : MAX_ATTEMPTS);
+    const attempts = baseAttempts + (bonusGoGranted ? 1 : 0);
     const v2 = Boolean(v2Ref.current);
-    const windDayKey = dayKeyRef.current || getLondonDayKey();
     const qtePractice = sandboxV2 && attempt === DEV_QTE_PRACTICE_ATTEMPT;
     const windProfile = v2
-      ? windProfileForAttempt({ dayKey: windDayKey, attempt, maxAttempts: attempts })
+      ? windProfileForAttempt({
+        dayKey: windDayKey,
+        attempt,
+        maxAttempts: attempts,
+        forceTailwind: Boolean(activeForecast?.forceTailwind),
+      })
       : { mode: 'calm', label: 'Calm', angleDeg: 0, speed: 0 };
     if (v2) {
       // Coins spawn lazily near the toolbox (see ensureFlightCoinsNear).
@@ -3279,6 +3578,43 @@ function ToolboxKickGame({
     const message = attempts === 1
       ? `All or nothing — Kick, or roll the Dice of Fortune${windHint}`
       : `Attempt ${attempt}/${attempts} — Kick, or roll the Dice of Fortune${windHint}`;
+    const rivals = (leaderboardRef.current || [])
+      .filter((r) => r && r.uid && r.uid !== currentUserUidRef.current && !r.forfeited && Number(r.distanceM) > 0)
+      .sort((a, b) => Number(a.distanceM) - Number(b.distanceM));
+    const prTargetM = Math.max(0, personalBestMRef.current || 0, best || 0, roundBest || 0);
+    const wrObj = worldRecordRef.current;
+    const wrTargetM = Math.max(0, Math.floor(Number(wrObj?.distanceM) || 0));
+    const wrIsSelf = Boolean(wrObj?.uid && currentUserUidRef.current && wrObj.uid === currentUserUidRef.current);
+    const wrFirstName = !wrIsSelf && wrObj?.fullName ? String(wrObj.fullName).split(' ')[0] : '';
+    const recordChases = [];
+    if (prTargetM > 0 && wrTargetM > 0 && Math.abs(prTargetM - wrTargetM) <= 1) {
+      recordChases.push({
+        id: 'pr_wr',
+        kind: 'pr_wr',
+        distanceM: Math.max(prTargetM, wrTargetM),
+        label: 'PR & WR',
+      });
+    } else {
+      if (prTargetM > 0) {
+        recordChases.push({
+          id: 'pr',
+          kind: 'pr',
+          distanceM: prTargetM,
+          label: 'YOUR PR',
+        });
+      }
+      if (wrTargetM > 0) {
+        recordChases.push({
+          id: 'wr',
+          kind: 'wr',
+          distanceM: wrTargetM,
+          label: wrFirstName ? `WR · ${wrFirstName}` : 'WORLD RECORD',
+          firstName: wrFirstName,
+        });
+      }
+    }
+    trailParticlesRef.current = [];
+    setAttemptStrip(attemptDistances);
     stateRef.current = {
       phase: PHASE.READY,
       frame: 0,
@@ -3287,6 +3623,8 @@ function ToolboxKickGame({
       power: 0,
       angleDeg: 45,
       camX: 0,
+      sceneryX: 0,
+      _prevCamX: 0,
       mechX: MECH_START_X,
       runup: 0,
       box: {
@@ -3316,6 +3654,10 @@ function ToolboxKickGame({
       perfectLaunch: false,
       message,
       kickFlash: 0,
+      camFlash: 0,
+      peggleFx: null,
+      dramatizedIds: new Set(),
+      peggleCooldown: 0,
       zoom: 1,
       hitMilestones: new Set(),
       launchSpeed: 0,
@@ -3341,6 +3683,7 @@ function ToolboxKickGame({
       landThump: 0,
       _wetThumpNoted: false,
       v2,
+      yardForecast: activeForecast,
       windProfile,
       windNow: sampleWind(windProfile, 0),
       airCombo: 0,
@@ -3352,6 +3695,31 @@ function ToolboxKickGame({
       fortuneMult: 1,
       fortuneDice: null,
       fortuneChosen: false,
+      rivals,
+      passedRivalUids: new Set(),
+      recordChases,
+      passedRecordIds: new Set(),
+      peakSpeedMph: 0,
+      peakAltitudeM: 0,
+      furthestLandmark: '',
+      kickMaxFlashMph: 0,
+      kickFlashLocation: '',
+      roundMaxFlashMph,
+      roundFlashLocation,
+      bonusGoGranted,
+      kickBadges: new Set(),
+      roundBestHighlights: opts.freshRound
+        ? null
+        : (stateRef.current?.roundBestHighlights || null),
+      bountyStats: {
+        sacksHit: 0,
+        hitRamp: false,
+        hitWash: false,
+        oilSlideStartX: null,
+        oilSlideM: 0,
+        lockedPerfectComponent: false,
+      },
+      biomeNow: getBiomeAtKm(0),
     };
     setHud({
       phase: PHASE.READY,
@@ -3427,14 +3795,16 @@ function ToolboxKickGame({
       const pct = Math.round(st.power * 100);
       if (pct >= 99) st.power = 1;
       const showPct = Math.round(st.power * 100);
+      if (showPct >= 100 && st.bountyStats) st.bountyStats.lockedPerfectComponent = true;
       showRpgPopup(gradePower(showPct));
       gfx?.play(showPct >= 100 ? 'perfect' : 'lock');
       st.phase = PHASE.ANGLE;
       st.angleT = Math.random();
-      st.message = 'Tap to set angle — chase 45Â°…';
+      st.message = 'Tap to set angle — chase 45°…';
       setHud((h) => ({ ...h, phase: st.phase, message: st.message }));
     } else if (st.phase === PHASE.ANGLE) {
       st.angleDeg = 15 + meterValue(st.angleT) * 60;
+      if (isPerfectAngle(st.angleDeg) && st.bountyStats) st.bountyStats.lockedPerfectComponent = true;
       st.perfectLaunch = isPerfectPower(st.power) && isPerfectAngle(st.angleDeg);
       showRpgPopup(gradeAngle(st.angleDeg));
       gfx?.play(st.perfectLaunch ? 'perfect' : 'lock');
@@ -3447,6 +3817,7 @@ function ToolboxKickGame({
       setHud((h) => ({ ...h, phase: st.phase, message: st.message }));
     } else if (st.phase === PHASE.LANDED) {
       if (st.punishRevenge && st.punishRevenge.stage !== 'done') return;
+      if (speedTicketUi) setSpeedTicketUi(null);
       if (st.attempt < attempts) {
         initShot({
           keepBest: true,
@@ -3454,12 +3825,15 @@ function ToolboxKickGame({
           roundBest: st.roundBest,
           attemptDistances: st.attemptDistances || [],
           roundBestUsedEnergyDrink: st.roundBestUsedEnergyDrink,
+          bonusGoGranted: Boolean(st.bonusGoGranted),
+          roundMaxFlashMph: Math.round(st.roundMaxFlashMph || 0),
+          roundFlashLocation: st.roundFlashLocation || '',
         });
       } else if (!competitiveRef.current) {
         initShot({ keepBest: true, attempt: 1, freshRound: true });
       }
     }
-  }, [initShot, showRpgPopup, chooseKick, beginPowerMeter, fortuneUi]);
+  }, [initShot, showRpgPopup, chooseKick, beginPowerMeter, fortuneUi, speedTicketUi]);
 
   /** Dev cheat (sandbox / practice only): Y = perfect launch, or smoker boost in flight. */
   const doCheatY = useCallback(() => {
@@ -3480,7 +3854,7 @@ function ToolboxKickGame({
       setFortuneUi((u) => ({ ...u, mode: null }));
       showRpgPopup({
         label: 'CHEAT · Perfect!',
-        sub: '100% power · 45Â° angle',
+        sub: '100% power · 45° angle',
         gold: true,
         color: '#fbbf24',
         glow: '#f59e0b',
@@ -3492,6 +3866,12 @@ function ToolboxKickGame({
     if (st.phase === PHASE.FLIGHT) {
       if (st.dickCatch || st.chelleReact) return;
       applySmokerBoost(st.box, (st.caughtCheating || st.punished) ? CAUGHT_CHEAT_SPEED_FACTOR : 1);
+      st.peggleFx = createPegglePostHitFx({
+        x: st.box.x,
+        y: st.box.y,
+        peakZoom: PEGGLE_TARGET_SPECS.smoker.peakZoom,
+        color: PEGGLE_TARGET_SPECS.smoker.color,
+      });
       st.message = christmasRef.current
         ? 'CHEAT · festive snowman break boost!'
         : halloweenRef.current
@@ -3567,6 +3947,7 @@ function ToolboxKickGame({
     let raf = 0;
     let lastTs = 0;
     let simAccum = 0;
+    let vfxAccum = 0;
 
     const syncCanvasSize = () => {
       const stage = stageRef.current;
@@ -3601,6 +3982,7 @@ function ToolboxKickGame({
         altitudeM: Math.floor(altitudeMetresFromBox(st.box)),
         best: st.best,
         attempt: st.attempt || 1,
+        maxAttempts: st.maxAttempts || MAX_ATTEMPTS,
         roundBest: st.roundBest || 0,
         airCombo: st.airCombo || 0,
         windLabel: st.windNow?.label || st.windProfile?.label || 'Calm',
@@ -3609,6 +3991,854 @@ function ToolboxKickGame({
       });
     };
 
+    const advanceFlightStep = (st, tun, gfx, frac = 1, opts = null) => {
+      const ignoreHazards = Boolean(opts?.ignoreHazards);
+      st.frame += frac;
+        const box = st.box;
+        const forecast = st.yardForecast || null;
+        const effGravity = Number(forecast?.gravityOverride) || tun.gravity;
+        const effGroundDrag = Number(forecast?.groundDragOverride) || tun.groundDrag;
+        const effFriction = Number(forecast?.frictionOverride) || tun.friction;
+        const effSackBounce = tun.sackBounce * (Number(forecast?.sackBounceMult) || 1);
+        const nearGround = box.y >= GROUND_Y - 14 || box.onGround;
+        if (st.v2 && st.windProfile) {
+          const wind = sampleWind(st.windProfile, st.frame);
+          st.windNow = wind;
+          if (nearGround) {
+            // Ground contact kills most wind push so a tailwind can't perpetual-slide.
+            const gScale = tun.groundWindScale ?? 0.06;
+            box.vx += wind.ax * gScale * frac;
+            // No vertical loft while scraping asphalt
+          } else {
+            box.vx += wind.ax * frac;
+            box.vy += wind.ay * frac;
+          }
+        }
+        box.vy += effGravity * frac;
+        const airD = Math.pow(tun.airDrag, frac);
+        box.vx *= airD;
+        box.vy *= airD;
+        box.x += box.vx * frac;
+        box.y += box.vy * frac;
+        box.rot += box.spin * frac;
+        st.distance = (box.x - BOX_REST_X) / PX_PER_METRE;
+        st.biomeNow = getBiomeAtKm(Math.max(0, st.distance / 1000));
+
+        // Emit cosmetic flight trail
+        if (!christmasRef.current && !halloweenRef.current) {
+          emitCosmeticTrail(trailParticlesRef.current, box, cosmeticsRef.current?.equippedTrail || 'classic', st.frame);
+        }
+
+        // Peak telemetry for scorecard
+        const nowMph = speedMphFromBox(box);
+        const nowAlt = Math.floor(altitudeMetresFromBox(box));
+        if (nowMph > (st.peakSpeedMph || 0)) st.peakSpeedMph = nowMph;
+        if (nowAlt > (st.peakAltitudeM || 0)) st.peakAltitudeM = nowAlt;
+
+        // Live rival overtake ticker
+        if (Array.isArray(st.rivals) && st.rivals.length > 0 && box.vx > 0) {
+          for (const rv of st.rivals) {
+            if (st.passedRivalUids?.has(rv.uid)) continue;
+            if (st.distance >= Number(rv.distanceM)) {
+              st.passedRivalUids?.add(rv.uid);
+              const firstName = String(rv.fullName || 'Rival').split(' ')[0];
+              const matchesWr = (st.recordChases || []).some(
+                (rc) => (rc.kind === 'wr' || rc.kind === 'pr_wr') && Math.abs(rc.distanceM - Number(rv.distanceM)) <= 1,
+              );
+              if (!matchesWr) {
+                gfx?.play('coin', { vol: 0.7 });
+                popupFnRef.current?.({
+                  label: `PASSED ${firstName.toUpperCase()}!`,
+                  sub: `${formatDistance(rv.distanceM)} beaten!`,
+                  gold: true,
+                  color: '#38bdf8',
+                  glow: '#0ea5e9',
+                }, 1400);
+              }
+            }
+          }
+        }
+
+        // Live PR & WR overtake ticker
+        if (Array.isArray(st.recordChases) && st.recordChases.length > 0 && box.vx > 0) {
+          for (const rc of st.recordChases) {
+            if (st.passedRecordIds?.has(rc.id)) continue;
+            if (st.distance >= rc.distanceM) {
+              st.passedRecordIds?.add(rc.id);
+              const isWr = rc.kind === 'wr' || rc.kind === 'pr_wr';
+              gfx?.play(isWr ? 'jingleWin' : 'coin', { vol: 0.8 });
+              popupFnRef.current?.({
+                label: rc.kind === 'pr_wr'
+                  ? 'NEW PR & WORLD RECORD!'
+                  : (rc.kind === 'wr' ? 'NEW WORLD RECORD!' : 'NEW PERSONAL BEST!'),
+                sub: `${formatDistance(rc.distanceM)} smashed!`,
+                gold: true,
+                color: isWr ? '#fbbf24' : '#c084fc',
+                glow: isWr ? '#f59e0b' : '#a855f7',
+              }, isWr ? 2100 : 1600);
+            }
+          }
+        }
+
+        // Daily bounty checker (fire once per unclaimed bounty)
+        const triggerBounty = (bountyId) => {
+          if (claimedBountiesRef.current.has(bountyId)) return;
+          const active = (bountiesRef.current || []).find((b) => b.id === bountyId);
+          if (!active) return;
+          claimedBountiesRef.current.add(bountyId);
+          gfx?.play('jingleWin', { vol: 0.7 });
+          popupFnRef.current?.({
+            label: 'BOUNTY COMPLETE!',
+            sub: `${active.label} · +${active.coins} coins`,
+            gold: true,
+            color: '#4ade80',
+            glow: '#22c55e',
+          }, 1900);
+          onClaimBountyRef.current?.(bountyId);
+        };
+        if (st.bountyStats?.lockedPerfectComponent) triggerBounty('perfect_lock');
+        if (st.bountyStats?.sacksHit >= 3) triggerBounty('hit_3_sacks');
+        if (st.bountyStats?.hitRamp) triggerBounty('hit_ramp');
+        if (st.bountyStats?.hitWash) triggerBounty('hit_wash');
+        if (st.bountyStats?.oilSlideM >= 100) triggerBounty('oil_slide');
+        if ((st.maxAirCombo || 0) >= 3) triggerBounty('air_combo_3');
+        if (st.distance >= 5000) triggerBounty('reach_wootton');
+        if (st.distance >= 1000 && !st.superRageUsed) triggerBounty('no_drink_1km');
+
+        // Northampton milestones
+        if (!st.hitMilestones) st.hitMilestones = new Set();
+        const kmNow = st.distance / 1000;
+        for (const milestone of DISTANCE_MILESTONES) {
+          if (kmNow >= milestone.km && !st.hitMilestones.has(milestone.km)) {
+            st.hitMilestones.add(milestone.km);
+            st.furthestLandmark = milestone.label.replace(/!$/, '');
+            popupFnRef.current?.(milestoneGrade(milestone), 1700);
+            st.message = milestone.label;
+          }
+        }
+
+        ensurePropsAround(st, box);
+
+        // Birds + balloons drift slowly while you're in flight
+        for (let i = 0; i < st.items.length; i += 1) {
+          const it = st.items[i];
+          if (it.type === 'bird' && !it.hit) {
+            it.x += (it.dir || 1) * 0.35 * frac;
+          } else if (it.type === 'balloon' && !it.hit) {
+            it.x += 0.12 * frac;
+            it.y += Math.sin(st.frame * 0.05 + (it.bobPhase || 0)) * 0.15 * frac;
+          }
+        }
+
+        for (let i = 0; i < st.items.length; i += 1) {
+          const it = st.items[i];
+          const id = it.id || `${it.type}-${i}`;
+          if (it.type === 'coach' && !ignoreHazards) {
+            const left = it.x;
+            const right = it.x + it.w;
+            const top = GROUND_Y - it.h;
+            if (
+              box.x > left - 8
+              && box.x < right + 8
+              && box.y > top - 6
+              && box.y < GROUND_Y + 4
+            ) {
+              if (!st.hitIds.has(id)) {
+                st.hitIds.add(id);
+                bumpHitTally(st, 'coach');
+                registerAirCombo(st, box, popupFnRef.current);
+                box.vx *= tun.coachSlow;
+                box.vy *= tun.coachSlow;
+                box.spin *= 0.55;
+                if (box.y > top && box.vy > 0) {
+                  box.y = top - 2;
+                  box.vy = Math.min(box.vy, 2);
+                }
+                st.message = christmasRef.current
+                  ? 'Hit a Holiday Express Coach — slowed down!'
+                  : halloweenRef.current
+                    ? 'Hit a Phantom Ghost Coach — slowed down!'
+                    : 'Hit a coach — slowed down!';
+                gfx?.play('coach');
+                gfx?.dust(box.x, GROUND_Y, box.vx >= 0 ? 1 : -1);
+                gfx?.addShake(3);
+                syncHud(st);
+              } else {
+                box.vx *= Math.pow(tun.coachDrag, frac);
+              }
+            }
+          } else if (it.type === 'sack') {
+            const dx = box.x - it.x;
+            const dy = box.y - (GROUND_Y - it.r);
+            if (dx * dx + dy * dy < (it.r + 14) ** 2 && box.vy > 0) {
+              const bounceId = `${id}-${Math.floor(box.x / 40)}`;
+              if (!st.hitIds.has(bounceId)) {
+                st.hitIds.add(bounceId);
+                bumpHitTally(st, 'sack');
+                if (st.bountyStats) st.bountyStats.sacksHit = (st.bountyStats.sacksHit || 0) + 1;
+                registerAirCombo(st, box, popupFnRef.current);
+                box.vy = -effSackBounce * (0.9 + Math.random() * 0.35);
+                if (st.returningFromBoot) {
+                  box.vx = Math.max(Math.abs(box.vx) * tun.sackBoost, 14);
+                  st.returningFromBoot = false;
+                  st.message = christmasRef.current
+                    ? 'Santa Toy Sack bounce — back downrange!'
+                    : halloweenRef.current
+                      ? 'Giant pumpkin bounce — back downrange!'
+                      : 'Sack trampoline — back downrange!';
+                } else {
+                  box.vx *= tun.sackBoost;
+                  st.message = christmasRef.current
+                    ? "Santa's Toy Sack trampoline!"
+                    : halloweenRef.current
+                      ? 'Giant Jack-o\'-Lantern bounce!'
+                      : 'Rubbish sack trampoline!';
+                }
+                box.spin = -box.spin * 1.15;
+                gfx?.play('sack', { vol: 0.8, rate: 0.92 + Math.random() * 0.16 });
+                syncHud(st);
+              }
+            }
+          } else if (it.type === 'smoker') {
+            const dx = box.x - it.x;
+            const dy = box.y - (GROUND_Y - 34);
+            if (dx * dx + dy * dy < 36 ** 2) {
+              if (!st.hitIds.has(id)) {
+                st.hitIds.add(id);
+                bumpHitTally(st, 'smoker');
+                registerAirCombo(st, box, popupFnRef.current);
+                applySmokerBoost(box, (st.caughtCheating || st.punished) ? CAUGHT_CHEAT_SPEED_FACTOR : 1);
+                const rescue = Boolean(it.returnRescue) || Boolean(st.returningFromBoot);
+                st.returningFromBoot = false;
+                st.message = rescue
+                  ? (christmasRef.current
+                    ? 'Festive break save — back downrange!'
+                    : halloweenRef.current
+                      ? 'Graveyard break save — back downrange!'
+                      : 'Smoke break save — back downrange!')
+                  : (christmasRef.current
+                    ? 'Warm mulled cider break — sent flying!'
+                    : halloweenRef.current
+                      ? 'Graveyard shift break — sent flying!'
+                      : 'Driver on a ciggy break — sent flying!');
+                gfx?.play('smoker', { vol: 0.9 });
+                gfx?.burst(box.x, box.y, {
+                  count: 16,
+                  color: christmasRef.current ? '#fef08a' : halloweenRef.current ? '#4ade80' : '#fb923c',
+                  speed: 5,
+                  life: 24,
+                });
+                gfx?.addShake(7);
+                st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                  x: it.x,
+                  y: GROUND_Y - 34,
+                  peakZoom: PEGGLE_TARGET_SPECS.smoker.peakZoom,
+                  color: PEGGLE_TARGET_SPECS.smoker.color,
+                });
+                playPeggleSfx('hit', sfxMutedRef.current);
+                popupFnRef.current?.(smokerBoostGrade(false, halloweenRef.current, christmasRef.current), 1600);
+                syncHud(st);
+              }
+            }
+          } else if (it.type === 'macan') {
+            const dx = box.x - (it.x + 46);
+            const dy = box.y - (GROUND_Y - 20);
+            if (dx * dx + dy * dy < 48 ** 2) {
+              if (!st.hitIds.has(id)) {
+                st.hitIds.add(id);
+                bumpHitTally(st, 'macan');
+                st.kickBadges?.add('macan');
+                registerAirCombo(st, box, popupFnRef.current);
+                applyMacanBoost(box, (st.caughtCheating || st.punished) ? CAUGHT_CHEAT_SPEED_FACTOR : 1);
+                st.returningFromBoot = false;
+                st.message = christmasRef.current
+                  ? 'SLEIGH-MACAN!'
+                  : halloweenRef.current
+                    ? 'BAT-MACAN!'
+                    : 'JULIES CAR!';
+                gfx?.play('macan', { vol: 0.95 });
+                gfx?.burst(box.x, box.y, {
+                  count: 22,
+                  color: christmasRef.current ? '#facc15' : halloweenRef.current ? '#c084fc' : '#e2e8f0',
+                  speed: 6.5,
+                  life: 28,
+                });
+                gfx?.addShake(9);
+                st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                  x: it.x + 46,
+                  y: GROUND_Y - 20,
+                  peakZoom: PEGGLE_TARGET_SPECS.macan.peakZoom,
+                  color: PEGGLE_TARGET_SPECS.macan.color,
+                });
+                playPeggleSfx('hit', sfxMutedRef.current);
+                popupFnRef.current?.(macanBoostGrade(halloweenRef.current, christmasRef.current), 2000);
+                syncHud(st);
+              }
+            }
+          } else if (it.type === 'chelle') {
+            // Must land on her (descending) — she stands startled, then yeets 3× Macan
+            const dx = box.x - it.x;
+            const dy = box.y - (GROUND_Y - 24);
+            if (dx * dx + dy * dy < 38 ** 2 && box.vy > 0 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'chelle');
+              st.kickBadges?.add('chelle');
+              registerAirCombo(st, box, popupFnRef.current);
+              st.peggleFx = null;
+              playPeggleSfx('stop');
+              st.chelleReact = { x: it.x, frame: 0 };
+              box.vx = 0;
+              box.vy = 0;
+              box.x = it.x + 6;
+              box.y = GROUND_Y - 22;
+              st.message = christmasRef.current
+                ? "Elf Chelle: I'm wrapping gifts!"
+                : halloweenRef.current
+                  ? "Witch Chelle: I'm casting a hex!"
+                  : "Chelle: I'm trying to read!";
+              syncHud(st);
+            }
+          } else if (it.type === 'littleDick') {
+            // Must land on him (descending) to get the catch-and-reboot
+            const dx = box.x - it.x;
+            const dy = box.y - (GROUND_Y - 30);
+            if (dx * dx + dy * dy < 40 ** 2 && box.vy > 0 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'littleDick');
+              st.peggleFx = null;
+              playPeggleSfx('stop');
+              const returnRescue = Boolean(it.returnRescue) || Boolean(st.returningFromBoot);
+              st.dickCatch = {
+                x: it.x,
+                frame: 0,
+                facing: 1,
+                qteResolved: false,
+                qteSuccess: false,
+                returnRescue,
+              };
+              box.vx = 0;
+              box.vy = 0;
+              box.x = it.x;
+              box.y = GROUND_Y - 28;
+              st.message = returnRescue
+                ? (christmasRef.current
+                  ? 'Santa Dick again — comeback catch!'
+                  : halloweenRef.current
+                    ? 'Count Dickula again — comeback catch!'
+                    : 'Little Dick again — comeback catch!')
+                : (christmasRef.current
+                  ? 'Landed on Santa Dick!'
+                  : halloweenRef.current
+                    ? 'Landed on Count Dickula!'
+                    : 'Landed on Little Dick!');
+              syncHud(st);
+            }
+          } else if (it.type === 'bird' && !ignoreHazards) {
+            const by = it.y ?? (GROUND_Y - 80);
+            const dx = box.x - it.x;
+            const dy = box.y - by;
+            if (dx * dx + dy * dy < 22 ** 2 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'bird');
+              registerAirCombo(st, box, popupFnRef.current);
+              it.hit = true;
+              box.vx *= tun.birdSlow;
+              box.vy *= 0.96;
+              box.spin *= -0.8;
+              if (christmasRef.current) {
+                playChristmasSfx('reindeer', sfxMutedRef.current);
+              } else if (halloweenRef.current) {
+                playHalloweenSfx('bat', sfxMutedRef.current);
+              } else {
+                gfx?.play('bird', { vol: 0.75, rate: 0.9 + Math.random() * 0.2 });
+              }
+              st.message = christmasRef.current
+                ? 'Flying reindeer strike — sleigh bells everywhere!'
+                : halloweenRef.current
+                  ? 'Vampire bat strike — wings everywhere!'
+                  : 'Bird strike — feathers everywhere!';
+              popupFnRef.current?.(birdHitGrade(halloweenRef.current, christmasRef.current), 900);
+              syncHud(st);
+            }
+          } else if (it.type === 'balloon' && !ignoreHazards) {
+            const by = it.y ?? (GROUND_Y - 120);
+            const scale = Number(it.scale) || 1;
+            const hitR = 26 * scale;
+            const dx = box.x - it.x;
+            const dy = box.y - (by - 18 * scale);
+            if (dx * dx + dy * dy < hitR * hitR && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'balloon');
+              registerAirCombo(st, box, popupFnRef.current);
+              it.hit = true;
+              box.vx *= tun.balloonSlow ?? 0.68;
+              box.vy *= tun.balloonVyDamp ?? 0.55;
+              box.spin *= -0.7;
+              st.message = christmasRef.current
+                ? 'Giant Christmas bauble — slowed right down!'
+                : halloweenRef.current
+                  ? 'Jack-o\'-Lantern dirigible — slowed right down!'
+                  : 'Hot-air balloon — slowed right down!';
+              popupFnRef.current?.(balloonHitGrade(halloweenRef.current, christmasRef.current), 1100);
+              gfx?.play('balloon', { vol: 0.85, rate: 0.9 + Math.random() * 0.2 });
+              syncHud(st);
+            }
+          } else if (it.type === 'oilSpill') {
+            const dx = box.x - it.x;
+            const dy = box.y - GROUND_Y;
+            if (Math.abs(dx) < 40 && Math.abs(dy) < 18 && !box.oiled) {
+              box.oiled = true;
+              bumpHitTally(st, 'oilSpill');
+              if (christmasRef.current) {
+                playChristmasSfx('ice', sfxMutedRef.current);
+              } else if (halloweenRef.current) {
+                playHalloweenSfx('slime', sfxMutedRef.current);
+              } else {
+                gfx?.play('oil', { vol: 0.75 });
+              }
+              st.message = christmasRef.current
+                ? 'Skated across black ice — frosted!'
+                : halloweenRef.current
+                  ? 'Drove through ectoplasm slime — coated!'
+                  : 'Drove through the oil spill — coated!';
+              popupFnRef.current?.(oilSpillGrade(halloweenRef.current, christmasRef.current), 1100);
+              syncHud(st);
+            }
+          } else if ((it.type === 'cone' || it.type === 'drum') && !ignoreHazards) {
+            const cx = it.x;
+            const cy = GROUND_Y - (it.type === 'drum' ? 14 : 10);
+            const dx = box.x - cx;
+            const dy = box.y - cy;
+            if (dx * dx + dy * dy < 18 ** 2 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, it.type === 'drum' ? 'drum' : 'cone');
+              registerAirCombo(st, box, popupFnRef.current);
+              if (it.type === 'drum' && st.newProps) {
+                it.spilled = true;
+                box.oiled = true;
+                st.items.push({
+                  type: 'oilSpill',
+                  x: it.x + 10,
+                  id: `spill-${st.items.length}-${it.x | 0}`,
+                });
+                box.vy = Math.min(box.vy, -4);
+                box.spin *= -1.1;
+                gfx?.play('drum', { vol: 0.85 });
+                if (christmasRef.current) {
+                  playChristmasSfx('ice', sfxMutedRef.current);
+                } else if (halloweenRef.current) {
+                  playHalloweenSfx('slime', sfxMutedRef.current);
+                } else {
+                  gfx?.play('oil', { vol: 0.65 });
+                }
+                st.message = christmasRef.current
+                  ? 'Festive barrel burst — sheet of black ice!'
+                  : halloweenRef.current
+                    ? 'Witch cauldron burst — ectoplasm slime!'
+                    : 'Oil drum burst — toolbox coated!';
+                popupFnRef.current?.(oilSpillGrade(halloweenRef.current, christmasRef.current), 1200);
+              } else {
+                gfx?.play(it.type === 'drum' ? 'drum' : 'cone', {
+                  vol: 0.75,
+                  rate: 0.92 + Math.random() * 0.16,
+                });
+                box.vx *= 0.92;
+                box.vy = Math.min(box.vy, -5);
+                box.spin *= -1;
+                st.message = it.type === 'cone'
+                  ? (christmasRef.current
+                    ? 'Mini Christmas tree ping!'
+                    : halloweenRef.current
+                      ? 'Candy-corn witch hat ping!'
+                      : 'Traffic cone ping!')
+                  : (christmasRef.current
+                    ? 'Festive nog barrel clang!'
+                    : halloweenRef.current
+                      ? 'Witch cauldron clang!'
+                      : 'Oil drum clang!');
+              }
+              syncHud(st);
+            }
+          } else if (it.type === 'socket10mm' && !it.collected) {
+            const sy = it.y ?? (GROUND_Y - 120);
+            const dx = box.x - it.x;
+            const dy = box.y - sy;
+            if (dx * dx + dy * dy < 34 ** 2 && !st.hitIds.has(id)) {
+              it.collected = true;
+              st.hitIds.add(id);
+              bumpHitTally(st, 'socket10mm');
+              st.kickBadges?.add('socket10mm');
+              registerAirCombo(st, box, popupFnRef.current);
+              box.vx = Math.max(Math.abs(box.vx) * 2.2, 34);
+              box.vy = -34;
+              box.onGround = false;
+              st.returningFromBoot = false;
+              gfx?.play('socket10mm', { vol: 0.95 });
+              gfx?.burst(box.x, box.y, { count: 22, color: '#fef08a', speed: 6, life: 28 });
+              gfx?.addShake(8);
+              st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                x: it.x,
+                y: sy,
+                peakZoom: PEGGLE_TARGET_SPECS.socket10mm.peakZoom,
+                color: PEGGLE_TARGET_SPECS.socket10mm.color,
+              });
+              playPeggleSfx('hit', sfxMutedRef.current);
+              popupFnRef.current?.(socket10mmGrade(), 1900);
+              onFlightCoinRef.current?.({
+                slot: it.slot ?? 101,
+                amount: 10,
+                dayKey: dayKeyRef.current,
+                source: 'socket_10mm',
+              });
+              syncHud(st);
+            }
+          } else if (it.type === 'ramp') {
+            const dx = box.x - (it.x + 28);
+            const dy = box.y - (GROUND_Y - 12);
+            if (Math.abs(dx) < 34 && Math.abs(dy) < 26 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'ramp');
+              if (st.bountyStats) st.bountyStats.hitRamp = true;
+              registerAirCombo(st, box, popupFnRef.current);
+              box.vx = Math.max(Math.abs(box.vx) * 1.15, 26);
+              box.vy = -Math.min(32, Math.max(18, Math.abs(box.vx) * 0.22));
+              box.spin = 0.45;
+              box.onGround = false;
+              st.returningFromBoot = false;
+              gfx?.play('ramp', { vol: 0.85 });
+              gfx?.burst(box.x, GROUND_Y - 8, { count: 14, color: '#facc15', speed: 4.5, life: 22 });
+              gfx?.addShake(5);
+              st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                x: it.x + 28,
+                y: GROUND_Y - 12,
+                peakZoom: PEGGLE_TARGET_SPECS.ramp.peakZoom,
+                color: PEGGLE_TARGET_SPECS.ramp.color,
+              });
+              playPeggleSfx('hit', sfxMutedRef.current);
+              popupFnRef.current?.(motRampGrade(), 1300);
+              syncHud(st);
+            }
+          } else if (it.type === 'wash') {
+            const dx = box.x - it.x;
+            const dy = box.y - (GROUND_Y - 38);
+            if (Math.abs(dx) < 32 && Math.abs(dy) < 42 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              bumpHitTally(st, 'wash');
+              if (st.bountyStats) st.bountyStats.hitWash = true;
+              const washedOil = Boolean(box.oiled);
+              box.oiled = false;
+              registerAirCombo(st, box, popupFnRef.current);
+              box.vx = Math.max(Math.abs(box.vx) * 1.38, 24);
+              if (box.vy > -8) box.vy = -12;
+              box.onGround = false;
+              st.returningFromBoot = false;
+              gfx?.play('wash', { vol: 0.85 });
+              gfx?.burst(box.x, box.y, { count: 18, color: '#bae6fd', speed: 5, life: 24 });
+              st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                x: it.x,
+                y: GROUND_Y - 38,
+                peakZoom: PEGGLE_TARGET_SPECS.wash.peakZoom,
+                color: PEGGLE_TARGET_SPECS.wash.color,
+              });
+              playPeggleSfx('hit', sfxMutedRef.current);
+              popupFnRef.current?.(jetWashGrade(washedOil), 1300);
+              syncHud(st);
+            }
+          } else if (it.type === 'speedCam' && !it.flashed) {
+            const dx = box.x - (it.x + 26);
+            if (Math.abs(dx) < 46 && box.y > GROUND_Y - 260 && !st.hitIds.has(id)) {
+              st.hitIds.add(id);
+              it.flashed = true;
+              bumpHitTally(st, 'speedCam');
+              st.kickBadges?.add('speedCam');
+              st.camFlash = 10;
+              const mphNow = Math.round(speedMphFromBox(box));
+              const locNow = st.biomeNow?.name || 'Lion Way, Northampton';
+              if (mphNow > (st.kickMaxFlashMph || 0)) {
+                st.kickMaxFlashMph = mphNow;
+                st.kickFlashLocation = locNow;
+              }
+              if (mphNow > (st.roundMaxFlashMph || 0)) {
+                st.roundMaxFlashMph = mphNow;
+                st.roundFlashLocation = locNow;
+              }
+              gfx?.play('speedCam', { vol: 0.9 });
+              st.peggleFx = promotePeggleFxToHit(st.peggleFx, {
+                x: it.x + 26,
+                y: GROUND_Y - 36,
+                peakZoom: PEGGLE_TARGET_SPECS.speedCam.peakZoom,
+                color: PEGGLE_TARGET_SPECS.speedCam.color,
+              });
+              playPeggleSfx('hit', sfxMutedRef.current);
+              popupFnRef.current?.(speedCamGrade(mphNow), 1600);
+              syncHud(st);
+            }
+          } else if (it.type === 'flightCoin' && st.v2 && !it.collected) {
+            const cy = it.y ?? (GROUND_Y - 52);
+            const dx = box.x - it.x;
+            const dy = box.y - cy;
+            const distSq = dx * dx + dy * dy;
+            // Gentle magnet pull when flying near a coin in the cluster
+            if (distSq < 85 ** 2 && distSq > 30 ** 2 && !st.collectedCoinSlots?.has(it.slot)) {
+              it.x += dx * 0.14;
+              it.y = cy + dy * 0.14;
+            }
+            if (distSq < 30 ** 2 && !st.collectedCoinSlots?.has(it.slot)) {
+              it.collected = true;
+              st.hitIds.add(id);
+              bumpHitTally(st, 'flightCoin');
+              if (!st.collectedCoinSlots) st.collectedCoinSlots = new Set();
+              st.collectedCoinSlots.add(it.slot);
+              // Mark sibling coins in this vertical cluster collected too
+              for (const sib of st.items) {
+                if (sib.type === 'flightCoin' && sib.slot === it.slot) sib.collected = true;
+              }
+              st.coinsGrabbed = (st.coinsGrabbed || 0) + 1;
+              const amount = it.amount || FLIGHT_COIN_AMOUNT;
+              st.message = christmasRef.current
+                ? `Festive Gold Star! +${amount} coins to your wallet`
+                : halloweenRef.current
+                  ? `Trick-or-Treat candy! +${amount} coins to your wallet`
+                  : `Flight coin! +${amount} to your wallet`;
+              gfx?.play('coin', { vol: 0.85 });
+              popupFnRef.current?.(flightCoinGrade(amount, halloweenRef.current, christmasRef.current), 1200);
+              onFlightCoinRef.current?.({
+                slot: it.slot,
+                amount,
+                dayKey: dayKeyRef.current,
+                source: 'flight_coin',
+              });
+              syncHud(st);
+            }
+          }
+        }
+
+        if (box.y >= GROUND_Y - 10) {
+          box.y = GROUND_Y - 10;
+          if (st.v2 && st.airCombo) {
+            st.airCombo = 0;
+          }
+          const biomeNow = st.biomeNow || getBiomeAtKm(Math.max(0, st.distance / 1000));
+          const isIcy = Boolean(biomeNow?.icy && !box.oiled && !christmasRef.current && !halloweenRef.current);
+          const wetGrass = Boolean(st.v2 && st.windProfile?.mode === 'storm');
+          const bounceDamp = wetGrass
+            ? (tun.wetGrassBounceDamp ?? 0.1)
+            : (tun.bounceDamp ?? 0.36);
+          const baseFric = box.oiled
+            ? tun.oilFriction
+            : (isIcy ? (effFriction + tun.oilFriction) * 0.5 : effFriction);
+          const baseDrag = box.oiled
+            ? tun.oilGroundDrag
+            : (isIcy ? (effGroundDrag + tun.oilGroundDrag) * 0.5 : effGroundDrag);
+          const bounceFric = wetGrass
+            ? (tun.wetGrassFriction ?? 0.62)
+            : baseFric;
+          const slideDrag = wetGrass
+            ? (tun.wetGrassGroundDrag ?? 0.82)
+            : baseDrag;
+          const bounceMinVy = wetGrass
+            ? (tun.wetGrassBounceMinVy ?? 4.2)
+            : (tun.grassBounceMinVy ?? 2.35);
+          const impactVy = Math.abs(box.vy);
+          if (box.oiled && st.bountyStats) {
+            if (st.bountyStats.oilSlideStartX == null) {
+              st.bountyStats.oilSlideStartX = box.x;
+            } else {
+              st.bountyStats.oilSlideM = Math.max(
+                st.bountyStats.oilSlideM || 0,
+                (box.x - st.bountyStats.oilSlideStartX) / PX_PER_METRE,
+              );
+            }
+          }
+          if (impactVy > bounceMinVy) {
+            box.vy = -box.vy * bounceDamp;
+            box.vx *= bounceFric;
+            box.spin *= wetGrass ? 0.55 : 0.92;
+            gfx?.play(wetGrass ? 'grass' : 'bounce', { vol: wetGrass ? 0.7 : 0.45, rate: 0.9 + Math.random() * 0.2 });
+            if (biomeNow?.id && biomeNow.id !== 'uk' && !christmasRef.current && !halloweenRef.current) {
+              gfx?.burst(box.x, GROUND_Y, { count: 7, color: biomeNow.particleColor || '#bae6fd', speed: 2.6, life: 20 });
+            } else {
+              gfx?.dust(box.x, GROUND_Y, box.vx >= 0 ? 1 : -1);
+            }
+            if (impactVy > 4) gfx?.addShake(Math.min(6, impactVy * 0.35));
+            if (wetGrass && impactVy > 3.2) {
+              st.landThump = Math.max(st.landThump || 0, Math.min(14, 6 + Math.floor(impactVy)));
+              if (!st._wetThumpNoted) {
+                st._wetThumpNoted = true;
+                st.message = 'Wet grass — THUMP!';
+                syncHud(st);
+              }
+            }
+          } else {
+            box.vy = 0;
+            box.vx *= Math.pow(slideDrag, frac);
+            // Extra bite once it's truly sliding (kills leftover tailwind crawl)
+            if (Math.abs(box.vx) > 0) {
+              const bite = wetGrass ? 0.96 : (box.oiled ? 0.995 : 0.988);
+              box.vx *= Math.pow(bite, frac);
+            }
+            const spinD = wetGrass ? 0.85 : (box.oiled ? 0.97 : 0.94);
+            box.spin *= Math.pow(spinD, frac);
+            box.onGround = true;
+            if (Math.abs(box.vx) < tun.stopSpeed) {
+              box.vx = 0;
+              st.peggleFx = null;
+              playPeggleSfx('stop');
+              gfx?.play('land', { vol: 0.7 });
+              const afterMachBoot = Boolean(st.punishRevenge?.afterBoot);
+              st.phase = PHASE.LANDED;
+              const dist = Math.floor(st.distance);
+
+              if (afterMachBoot) {
+                st.punishRevenge = null;
+                const maxAttempts = st.maxAttempts || MAX_ATTEMPTS;
+                if (st.attempt < maxAttempts) {
+                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Tap for attempt ${st.attempt + 1}/${maxAttempts}`;
+                } else if (competitiveRef.current) {
+                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Round locked.`;
+                } else {
+                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Tap for a new round`;
+                }
+                syncHud(st);
+              } else {
+                if (!Array.isArray(st.attemptDistances)) st.attemptDistances = [];
+                // Highest distance wins — negatives are valid (and hilarious)
+                const prevBest = st.attemptDistances.length === 0 ? null : st.roundBest;
+                const kickHighlights = {
+                  peakMph: Math.round(st.peakSpeedMph || 0),
+                  peakAltM: Math.round(st.peakAltitudeM || 0),
+                  maxCombo: Math.max(0, st.maxAirCombo || 0),
+                  landmark: st.furthestLandmark || '',
+                  badges: [...(st.kickBadges || [])],
+                };
+                if (prevBest === null || dist > prevBest) {
+                  st.roundBest = dist;
+                  st.roundBestUsedEnergyDrink = Boolean(st.superRageUsed);
+                  st.roundBestHighlights = kickHighlights;
+                }
+                st.attemptDistances = [...st.attemptDistances, dist];
+                setAttemptStrip([...st.attemptDistances]);
+                if (dist > st.best) {
+                  st.best = dist;
+                  writeToolboxBest(dist);
+                }
+                const kickFlashMph = Math.round(st.kickMaxFlashMph || 0);
+                let ticketInfo = null;
+                if (kickFlashMph > 0) {
+                  if (kickFlashMph > 250 && !st.bonusGoGranted) {
+                    st.bonusGoGranted = true;
+                    st.maxAttempts = (st.maxAttempts || MAX_ATTEMPTS) + 1;
+                    ticketInfo = {
+                      mph: kickFlashMph,
+                      location: st.kickFlashLocation || 'Lion Way, Northampton',
+                      reward: 'bonus_go',
+                      capHit: false,
+                    };
+                    gfx?.play('jingleWin', { vol: 0.75 });
+                  } else {
+                    ticketInfo = {
+                      mph: kickFlashMph,
+                      location: st.kickFlashLocation || 'Lion Way, Northampton',
+                      reward: 'coins',
+                      capHit: kickFlashMph > 250 && Boolean(st.bonusGoGranted),
+                    };
+                    onFlightCoinRef.current?.({
+                      slot: 160 + st.attempt,
+                      amount: 5,
+                      dayKey: dayKeyRef.current,
+                      source: 'speed_cam',
+                    });
+                  }
+                }
+                const maxAttempts = st.maxAttempts || MAX_ATTEMPTS;
+                const finalize = st.attempt >= maxAttempts;
+                const roundMaxFlash = Math.round(st.roundMaxFlashMph || 0);
+                const submittedHighlights = {
+                  ...(st.roundBestHighlights || kickHighlights),
+                  ...(roundMaxFlash > 0 ? {
+                    maxFlashMph: roundMaxFlash,
+                    flashLocation: st.roundFlashLocation || '',
+                    speedTicketReward: st.bonusGoGranted ? 'bonus_go' : 'coins',
+                  } : {}),
+                };
+                if (ticketInfo && (!competitiveRef.current || !finalize)) {
+                  setSpeedTicketUi({
+                    ...ticketInfo,
+                    nextAttempt: st.attempt < maxAttempts ? st.attempt + 1 : null,
+                    maxAttempts,
+                  });
+                }
+                if (st.punished) {
+                  setHaHaFlash(true);
+                  st.punishRevenge = {
+                    stage: 'wait',
+                    frame: 0,
+                    x: 0,
+                    facing: -1,
+                  };
+                  st.message = `Attempt ${st.attempt} · ${formatDistance(dist)}. HA-HA…`;
+                  if (competitiveRef.current && st.lastSubmittedAttempt !== st.attempt) {
+                    st.lastSubmittedAttempt = st.attempt;
+                    if (finalize) {
+                      st.roundReported = true;
+                      setRoundDone(true);
+                    }
+                    onRoundCompleteRef.current?.({
+                      distanceM: st.roundBest,
+                      attempts: [...st.attemptDistances],
+                      energyDrinkUsed: Boolean(st.roundBestUsedEnergyDrink),
+                      bonusGoGranted: Boolean(st.bonusGoGranted),
+                      highlights: submittedHighlights,
+                      finalize,
+                    });
+                  }
+                } else {
+                  // Save every attempt (not only the last) so a reload cannot wipe a finished kick.
+                  if (competitiveRef.current && st.lastSubmittedAttempt !== st.attempt) {
+                    st.lastSubmittedAttempt = st.attempt;
+                    if (finalize) {
+                      st.roundReported = true;
+                      setRoundDone(true);
+                    }
+                    onRoundCompleteRef.current?.({
+                      distanceM: st.roundBest,
+                      attempts: [...st.attemptDistances],
+                      energyDrinkUsed: Boolean(st.roundBestUsedEnergyDrink),
+                      bonusGoGranted: Boolean(st.bonusGoGranted),
+                      highlights: submittedHighlights,
+                      finalize,
+                    });
+                  }
+                  if (st.attempt < maxAttempts) {
+                    st.message = ticketInfo?.reward === 'bonus_go'
+                      ? `BONUS GO UNLOCKED (${kickFlashMph} mph)! Tap for attempt ${st.attempt + 1}/${maxAttempts}`
+                      : (competitiveRef.current
+                        ? `Attempt ${st.attempt} · ${formatDistance(dist)}. Saving… Tap for attempt ${st.attempt + 1}/${maxAttempts}`
+                        : `Attempt ${st.attempt} · ${formatDistance(dist)}. Tap for attempt ${st.attempt + 1}/${maxAttempts}`);
+                  } else if (competitiveRef.current) {
+                    st.message = `Round locked · best ${formatDistance(st.roundBest)}. Saving score…`;
+                  } else {
+                    st.message = dist < 0
+                      ? `Round over · best ${formatDistance(st.roundBest)}. (Yes, negative is allowed.) Tap for a new round`
+                      : `Round over · best ${formatDistance(st.roundBest)}. Tap for a new round`;
+                  }
+                }
+                syncHud(st);
+              }
+            }
+          }
+        }
+
+        st.camX = box.x - W * 0.35;
+        const rawDxF = st.camX - (st._prevCamX ?? st.camX);
+        st._prevCamX = st.camX;
+        const dirF = rawDxF < 0 ? -1 : 1;
+        const maxStepF = 20 * frac;
+        const smoothF = maxStepF > 0 ? maxStepF * (1 - Math.exp(-Math.abs(rawDxF) / Math.max(0.001, maxStepF))) : 0;
+        st.sceneryX = (st.sceneryX || 0) + dirF * smoothF;
+        if (Math.floor(st.frame / 6) !== Math.floor((st.frame - frac) / 6)) syncHud(st);
+
+    };
     const step = (ts) => {
       const st = stateRef.current;
       const tun = tuningRef.current || DEFAULT_TUNING;
@@ -3633,14 +4863,62 @@ function ToolboxKickGame({
         st.angleDeg = 15 + meterValue(st.angleT) * 60;
       }
 
-      // Fixed-timestep gameplay @ 60 Hz; display still paints every monitor refresh.
-      simAccum += dt;
+      // True Peggle-style pre-impact & near-miss constant-crawl slow motion.
+      st.peggleCooldown = Math.max(0, (st.peggleCooldown || 0) - dt * 60);
+      let peggleActive = false;
+      let dramaticEnv = 0;
+      let trailScale = 1;
       let simSteps = 0;
-      while (simAccum >= TOOLBOX_SIM_DT && simSteps < TOOLBOX_MAX_SIM_STEPS) {
-        st._renderPrev = captureToolboxRenderPose(st);
-        simAccum -= TOOLBOX_SIM_DT;
-        simSteps += 1;
-        st.frame += 1;
+
+      if (st.phase === PHASE.FLIGHT && st.peggleFx && !st.dickCatch && !st.chelleReact) {
+        peggleActive = true;
+        const fxRes = stepPeggleFx(st.peggleFx, st.box, dt);
+        dramaticEnv = fxRes.zoomEnv;
+        trailScale = fxRes.effScale;
+        if (fxRes.nearMiss) {
+          playPeggleSfx('miss', sfxMutedRef.current);
+          popupFnRef.current?.({
+            label: 'SO CLOSE!',
+            sub: 'Missed by inches!',
+            gold: false,
+            color: '#bae6fd',
+            glow: '#38bdf8',
+          }, 950);
+        } else if (fxRes.endedApproach) {
+          playPeggleSfx('stop');
+        }
+        const stepFrac = (dt * 60) * fxRes.effScale;
+        if (stepFrac > 0) {
+          st._renderPrev = captureToolboxRenderPose(st);
+          advanceFlightStep(st, tun, gfx, Math.min(1, stepFrac), { ignoreHazards: true });
+          vfxAccum += stepFrac;
+          while (vfxAccum >= 1) {
+            gfx?.tickVfx();
+            vfxAccum -= 1;
+          }
+        }
+        if (st.kickFlash > 0 && fxRes.effScale > 0) st.kickFlash = Math.max(0, st.kickFlash - stepFrac);
+        if (st.camFlash > 0) st.camFlash = Math.max(0, st.camFlash - Math.max(0.25, stepFrac));
+        st.zoom = 1;
+        simAccum = 0;
+        if (fxRes.done) {
+          st.peggleFx = null;
+          playPeggleSfx('stop');
+          st.peggleCooldown = 18;
+          dramaticEnv = 0;
+          trailScale = 1;
+        }
+      } else {
+        // Fixed-timestep gameplay @ 60 Hz; display still paints every monitor refresh.
+        simAccum += dt;
+        while (simAccum >= TOOLBOX_SIM_DT && simSteps < TOOLBOX_MAX_SIM_STEPS) {
+          st._renderPrev = captureToolboxRenderPose(st);
+          simAccum -= TOOLBOX_SIM_DT;
+          simSteps += 1;
+          if (st.phase !== PHASE.FLIGHT || st.dickCatch || st.chelleReact) {
+            st.frame += 1;
+          }
+          gfx?.tickVfx();
 
         if (st.phase === PHASE.RUNUP) {
         st.runup += 1;
@@ -3654,6 +4932,7 @@ function ToolboxKickGame({
           let speed = launchSpeedForPower(st.power, tun);
           if (st.perfectLaunch) {
             speed *= PERFECT_LAUNCH_BOOST;
+            st.kickBadges?.add('perfectLaunch');
             popupFnRef.current?.(perfectLaunchGrade(), 1700);
           }
           if (st.superRageArmed) {
@@ -3669,6 +4948,7 @@ function ToolboxKickGame({
             speed *= DOUBLE_SPEED_BOOST;
             st.doubleSpeedArmed = false;
             st.doubleSpeedUsed = true;
+            st.kickBadges?.add('doubleSpeed');
             popupFnRef.current?.(doubleSpeedGrade(), 1800);
             if (typeof doubleSpeedUiRef.current?.onConsumed === 'function') {
               doubleSpeedUiRef.current.onConsumed();
@@ -3677,6 +4957,7 @@ function ToolboxKickGame({
           const fortuneMult = Number(st.fortuneMult) || 1;
           if (fortuneMult !== 1) {
             speed *= fortuneMult;
+            if (fortuneMult === FORTUNE_SNAKE_MULT) st.kickBadges?.add('snakeEyes');
           }
           speed *= speedFactor;
           st.launchSpeed = speed;
@@ -3790,14 +5071,18 @@ function ToolboxKickGame({
         if (qteOn && !returnRescue && !catchSt.qteResolved) {
           if (f === DICK_QTE_OPEN) {
             setQteFlash('go');
+            setQteProgress(1);
             st.message = 'TAP NOW — Space / tap the screen!';
             gfx?.play('qte');
             syncHud(st);
+          } else if (f > DICK_QTE_OPEN && f <= DICK_QTE_CLOSE) {
+            setQteProgress(clamp(1 - (f - DICK_QTE_OPEN) / Math.max(1, DICK_QTE_CLOSE - DICK_QTE_OPEN), 0, 1));
           }
           if (f === DICK_QTE_CLOSE + 1) {
             catchSt.qteResolved = true;
             catchSt.qteSuccess = false;
             setQteFlash(null);
+            setQteProgress(0);
             gfx?.play('qteFail');
             st.message = 'Missed the QTE — here comes the boot-back…';
             syncHud(st);
@@ -3831,9 +5116,17 @@ function ToolboxKickGame({
             st.dickCatch = null;
             st.returningFromBoot = false;
             st.hitIds = new Set();
+            if (!returnRescue) st.kickBadges?.add('dodgedDick');
             gfx?.play(returnRescue ? 'boost' : 'boost', { vol: 0.95 });
             gfx?.burst(box.x, box.y, { count: 18, color: '#f59e0b', speed: 5.5, life: 26 });
             gfx?.addShake(8);
+            st.peggleFx = createPegglePostHitFx({
+              x: box.x,
+              y: box.y,
+              peakZoom: PEGGLE_TARGET_SPECS.littleDick.peakZoom,
+              color: PEGGLE_TARGET_SPECS.littleDick.color,
+            });
+            playPeggleSfx('hit', sfxMutedRef.current);
             st.message = returnRescue
               ? (christmasRef.current
                 ? 'COMEBACK! Santa Dick boots you forward!'
@@ -3920,10 +5213,16 @@ function ToolboxKickGame({
           box.y = GROUND_Y - 40;
           st.chelleReact = null;
           st.returningFromBoot = false;
-          gfx?.play('rare');
-          gfx?.play('jingleWin', { vol: 0.75 });
+          gfx?.play('chelle', { vol: 0.9 });
           gfx?.burst(box.x, box.y, { count: 28, color: '#c4b5fd', speed: 7, life: 30 });
           gfx?.addShake(12);
+          st.peggleFx = createPegglePostHitFx({
+            x: box.x,
+            y: box.y,
+            peakZoom: PEGGLE_TARGET_SPECS.chelle.peakZoom,
+            color: PEGGLE_TARGET_SPECS.chelle.color,
+          });
+          playPeggleSfx('hit', sfxMutedRef.current);
           st.message = st.caughtCheating
             ? 'CHELLE! (but you’re sluggish…)'
             : (christmasRef.current
@@ -3937,511 +5236,39 @@ function ToolboxKickGame({
         st.camX = box.x - W * 0.35;
         if (st.frame % 6 === 0) syncHud(st);
       } else if (st.phase === PHASE.FLIGHT) {
-        const box = st.box;
-        const nearGround = box.y >= GROUND_Y - 14 || box.onGround;
-        if (st.v2 && st.windProfile) {
-          const wind = sampleWind(st.windProfile, st.frame);
-          st.windNow = wind;
-          if (nearGround) {
-            // Ground contact kills most wind push so a tailwind can't perpetual-slide.
-            const gScale = tun.groundWindScale ?? 0.06;
-            box.vx += wind.ax * gScale;
-            // No vertical loft while scraping asphalt
-          } else {
-            box.vx += wind.ax;
-            box.vy += wind.ay;
+        const fc = st.yardForecast || null;
+        const speedPxNow = Math.hypot(st.box.vx || 0, st.box.vy || 0);
+        const match = findIncomingPeggleTarget({
+          box: st.box,
+          items: st.items,
+          hitIds: st.hitIds,
+          dramatizedIds: st.dramatizedIds,
+          groundY: GROUND_Y,
+          gravity: Number(fc?.gravityOverride) || tun.gravity,
+          airDrag: tun.airDrag,
+          cooldownActive: (st.peggleCooldown || 0) > 0,
+        });
+        if (match) {
+          if (match.distNow > PEGGLE_APPROACH_TRIGGER_DIST && speedPxNow > 1) {
+            const preFrac = clamp((match.distNow - PEGGLE_APPROACH_TRIGGER_DIST) / speedPxNow, 0, 1);
+            if (preFrac > 0.001) {
+              advanceFlightStep(st, tun, gfx, preFrac, { ignoreHazards: true });
+            }
           }
+          if (st.phase === PHASE.FLIGHT && !st.dickCatch && !st.chelleReact && !st.peggleFx) {
+            const distAfterPre = Math.hypot(
+              (st.box.x || 0) - match.targetX,
+              (st.box.y || 0) - match.targetY,
+            );
+            st.peggleFx = createPeggleApproachFx({ ...match, distNow: distAfterPre });
+            st.dramatizedIds?.add(match.id);
+            playPeggleSfx('approach', sfxMutedRef.current);
+          }
+          simAccum = 0;
+        } else {
+          advanceFlightStep(st, tun, gfx, 1);
+          if (st.peggleFx) simAccum = 0;
         }
-        box.vy += tun.gravity;
-        box.vx *= tun.airDrag;
-        box.vy *= tun.airDrag;
-        box.x += box.vx;
-        box.y += box.vy;
-        box.rot += box.spin;
-        st.distance = (box.x - BOX_REST_X) / PX_PER_METRE;
-
-        // Northampton milestones
-        if (!st.hitMilestones) st.hitMilestones = new Set();
-        const kmNow = st.distance / 1000;
-        for (const milestone of DISTANCE_MILESTONES) {
-          if (kmNow >= milestone.km && !st.hitMilestones.has(milestone.km)) {
-            st.hitMilestones.add(milestone.km);
-            popupFnRef.current?.(milestoneGrade(milestone), 1700);
-            st.message = milestone.label;
-          }
-        }
-
-        ensurePropsAround(st, box);
-
-        // Birds + balloons drift slowly while you're in flight
-        for (let i = 0; i < st.items.length; i += 1) {
-          const it = st.items[i];
-          if (it.type === 'bird' && !it.hit) {
-            it.x += (it.dir || 1) * 0.35;
-          } else if (it.type === 'balloon' && !it.hit) {
-            it.x += 0.12;
-            it.y += Math.sin(st.frame * 0.05 + (it.bobPhase || 0)) * 0.15;
-          }
-        }
-
-        for (let i = 0; i < st.items.length; i += 1) {
-          const it = st.items[i];
-          const id = it.id || `${it.type}-${i}`;
-          if (it.type === 'coach') {
-            const left = it.x;
-            const right = it.x + it.w;
-            const top = GROUND_Y - it.h;
-            if (
-              box.x > left - 8
-              && box.x < right + 8
-              && box.y > top - 6
-              && box.y < GROUND_Y + 4
-            ) {
-              if (!st.hitIds.has(id)) {
-                st.hitIds.add(id);
-                bumpHitTally(st, 'coach');
-                registerAirCombo(st, box, popupFnRef.current);
-                box.vx *= tun.coachSlow;
-                box.vy *= tun.coachSlow;
-                box.spin *= 0.55;
-                if (box.y > top && box.vy > 0) {
-                  box.y = top - 2;
-                  box.vy = Math.min(box.vy, 2);
-                }
-                st.message = christmasRef.current
-                  ? 'Hit a Holiday Express Coach — slowed down!'
-                  : halloweenRef.current
-                    ? 'Hit a Phantom Ghost Coach — slowed down!'
-                    : 'Hit a coach — slowed down!';
-                gfx?.play('coach');
-                gfx?.dust(box.x, GROUND_Y, box.vx >= 0 ? 1 : -1);
-                gfx?.addShake(3);
-                syncHud(st);
-              } else {
-                box.vx *= tun.coachDrag;
-              }
-            }
-          } else if (it.type === 'sack') {
-            const dx = box.x - it.x;
-            const dy = box.y - (GROUND_Y - it.r);
-            if (dx * dx + dy * dy < (it.r + 14) ** 2 && box.vy > 0) {
-              const bounceId = `${id}-${Math.floor(box.x / 40)}`;
-              if (!st.hitIds.has(bounceId)) {
-                st.hitIds.add(bounceId);
-                bumpHitTally(st, 'sack');
-                registerAirCombo(st, box, popupFnRef.current);
-                box.vy = -tun.sackBounce * (0.9 + Math.random() * 0.35);
-                if (st.returningFromBoot) {
-                  box.vx = Math.max(Math.abs(box.vx) * tun.sackBoost, 14);
-                  st.returningFromBoot = false;
-                  st.message = christmasRef.current
-                    ? 'Santa Toy Sack bounce — back downrange!'
-                    : halloweenRef.current
-                      ? 'Giant pumpkin bounce — back downrange!'
-                      : 'Sack trampoline — back downrange!';
-                } else {
-                  box.vx *= tun.sackBoost;
-                  st.message = christmasRef.current
-                    ? "Santa's Toy Sack trampoline!"
-                    : halloweenRef.current
-                      ? 'Giant Jack-o\'-Lantern bounce!'
-                      : 'Rubbish sack trampoline!';
-                }
-                box.spin = -box.spin * 1.15;
-                syncHud(st);
-              }
-            }
-          } else if (it.type === 'smoker') {
-            const dx = box.x - it.x;
-            const dy = box.y - (GROUND_Y - 34);
-            if (dx * dx + dy * dy < 36 ** 2) {
-              if (!st.hitIds.has(id)) {
-                st.hitIds.add(id);
-                bumpHitTally(st, 'smoker');
-                registerAirCombo(st, box, popupFnRef.current);
-                applySmokerBoost(box, (st.caughtCheating || st.punished) ? CAUGHT_CHEAT_SPEED_FACTOR : 1);
-                const rescue = Boolean(it.returnRescue) || Boolean(st.returningFromBoot);
-                st.returningFromBoot = false;
-                st.message = rescue
-                  ? (christmasRef.current
-                    ? 'Festive break save — back downrange!'
-                    : halloweenRef.current
-                      ? 'Graveyard break save — back downrange!'
-                      : 'Smoke break save — back downrange!')
-                  : (christmasRef.current
-                    ? 'Warm mulled cider break — sent flying!'
-                    : halloweenRef.current
-                      ? 'Graveyard shift break — sent flying!'
-                      : 'Driver on a ciggy break — sent flying!');
-                gfx?.play('boost');
-                gfx?.play('rare', { vol: 0.55 });
-                gfx?.burst(box.x, box.y, {
-                  count: 16,
-                  color: christmasRef.current ? '#fef08a' : halloweenRef.current ? '#4ade80' : '#fb923c',
-                  speed: 5,
-                  life: 24,
-                });
-                gfx?.addShake(7);
-                popupFnRef.current?.(smokerBoostGrade(false, halloweenRef.current, christmasRef.current), 1600);
-                syncHud(st);
-              }
-            }
-          } else if (it.type === 'macan') {
-            const dx = box.x - (it.x + 46);
-            const dy = box.y - (GROUND_Y - 20);
-            if (dx * dx + dy * dy < 48 ** 2) {
-              if (!st.hitIds.has(id)) {
-                st.hitIds.add(id);
-                bumpHitTally(st, 'macan');
-                registerAirCombo(st, box, popupFnRef.current);
-                applyMacanBoost(box, (st.caughtCheating || st.punished) ? CAUGHT_CHEAT_SPEED_FACTOR : 1);
-                st.returningFromBoot = false;
-                st.message = christmasRef.current
-                  ? 'SLEIGH-MACAN!'
-                  : halloweenRef.current
-                    ? 'BAT-MACAN!'
-                    : 'JULIES CAR!';
-                gfx?.play('rare');
-                gfx?.play('jingleHit', { vol: 0.8 });
-                gfx?.burst(box.x, box.y, {
-                  count: 22,
-                  color: christmasRef.current ? '#facc15' : halloweenRef.current ? '#c084fc' : '#e2e8f0',
-                  speed: 6.5,
-                  life: 28,
-                });
-                gfx?.addShake(9);
-                popupFnRef.current?.(macanBoostGrade(halloweenRef.current, christmasRef.current), 2000);
-                syncHud(st);
-              }
-            }
-          } else if (it.type === 'chelle') {
-            // Must land on her (descending) — she stands startled, then yeets 3× Macan
-            const dx = box.x - it.x;
-            const dy = box.y - (GROUND_Y - 24);
-            if (dx * dx + dy * dy < 38 ** 2 && box.vy > 0 && !st.hitIds.has(id)) {
-              st.hitIds.add(id);
-              bumpHitTally(st, 'chelle');
-              registerAirCombo(st, box, popupFnRef.current);
-              st.chelleReact = { x: it.x, frame: 0 };
-              box.vx = 0;
-              box.vy = 0;
-              box.x = it.x + 6;
-              box.y = GROUND_Y - 22;
-              st.message = christmasRef.current
-                ? "Elf Chelle: I'm wrapping gifts!"
-                : halloweenRef.current
-                  ? "Witch Chelle: I'm casting a hex!"
-                  : "Chelle: I'm trying to read!";
-              syncHud(st);
-            }
-          } else if (it.type === 'littleDick') {
-            // Must land on him (descending) to get the catch-and-reboot
-            const dx = box.x - it.x;
-            const dy = box.y - (GROUND_Y - 30);
-            if (dx * dx + dy * dy < 40 ** 2 && box.vy > 0 && !st.hitIds.has(id)) {
-              st.hitIds.add(id);
-              bumpHitTally(st, 'littleDick');
-              const returnRescue = Boolean(it.returnRescue) || Boolean(st.returningFromBoot);
-              st.dickCatch = {
-                x: it.x,
-                frame: 0,
-                facing: 1,
-                qteResolved: false,
-                qteSuccess: false,
-                returnRescue,
-              };
-              box.vx = 0;
-              box.vy = 0;
-              box.x = it.x;
-              box.y = GROUND_Y - 28;
-              st.message = returnRescue
-                ? (christmasRef.current
-                  ? 'Santa Dick again — comeback catch!'
-                  : halloweenRef.current
-                    ? 'Count Dickula again — comeback catch!'
-                    : 'Little Dick again — comeback catch!')
-                : (christmasRef.current
-                  ? 'Landed on Santa Dick!'
-                  : halloweenRef.current
-                    ? 'Landed on Count Dickula!'
-                    : 'Landed on Little Dick!');
-              syncHud(st);
-            }
-          } else if (it.type === 'bird') {
-            const by = it.y ?? (GROUND_Y - 80);
-            const dx = box.x - it.x;
-            const dy = box.y - by;
-            if (dx * dx + dy * dy < 22 ** 2 && !st.hitIds.has(id)) {
-              st.hitIds.add(id);
-              bumpHitTally(st, 'bird');
-              registerAirCombo(st, box, popupFnRef.current);
-              it.hit = true;
-              box.vx *= tun.birdSlow;
-              box.vy *= 0.96;
-              box.spin *= -0.8;
-              if (christmasRef.current) {
-                playChristmasSfx('reindeer', sfxMutedRef.current);
-              } else if (halloweenRef.current) {
-                playHalloweenSfx('bat', sfxMutedRef.current);
-              }
-              st.message = christmasRef.current
-                ? 'Flying reindeer strike — sleigh bells everywhere!'
-                : halloweenRef.current
-                  ? 'Vampire bat strike — wings everywhere!'
-                  : 'Bird strike — feathers everywhere!';
-              popupFnRef.current?.(birdHitGrade(halloweenRef.current, christmasRef.current), 900);
-              syncHud(st);
-            }
-          } else if (it.type === 'balloon') {
-            const by = it.y ?? (GROUND_Y - 120);
-            const scale = Number(it.scale) || 1;
-            const hitR = 26 * scale;
-            const dx = box.x - it.x;
-            const dy = box.y - (by - 18 * scale);
-            if (dx * dx + dy * dy < hitR * hitR && !st.hitIds.has(id)) {
-              st.hitIds.add(id);
-              bumpHitTally(st, 'balloon');
-              registerAirCombo(st, box, popupFnRef.current);
-              it.hit = true;
-              box.vx *= tun.balloonSlow ?? 0.68;
-              box.vy *= tun.balloonVyDamp ?? 0.55;
-              box.spin *= -0.7;
-              st.message = christmasRef.current
-                ? 'Giant Christmas bauble — slowed right down!'
-                : halloweenRef.current
-                  ? 'Jack-o\'-Lantern dirigible — slowed right down!'
-                  : 'Hot-air balloon — slowed right down!';
-              popupFnRef.current?.(balloonHitGrade(halloweenRef.current, christmasRef.current), 1100);
-              syncHud(st);
-            }
-          } else if (it.type === 'oilSpill') {
-            const dx = box.x - it.x;
-            const dy = box.y - GROUND_Y;
-            if (Math.abs(dx) < 40 && Math.abs(dy) < 18 && !box.oiled) {
-              box.oiled = true;
-              bumpHitTally(st, 'oilSpill');
-              if (christmasRef.current) {
-                playChristmasSfx('ice', sfxMutedRef.current);
-              } else if (halloweenRef.current) {
-                playHalloweenSfx('slime', sfxMutedRef.current);
-              }
-              st.message = christmasRef.current
-                ? 'Skated across black ice — frosted!'
-                : halloweenRef.current
-                  ? 'Drove through ectoplasm slime — coated!'
-                  : 'Drove through the oil spill — coated!';
-              popupFnRef.current?.(oilSpillGrade(halloweenRef.current, christmasRef.current), 1100);
-              syncHud(st);
-            }
-          } else if (it.type === 'cone' || it.type === 'drum') {
-            const cx = it.x;
-            const cy = GROUND_Y - (it.type === 'drum' ? 14 : 10);
-            const dx = box.x - cx;
-            const dy = box.y - cy;
-            if (dx * dx + dy * dy < 18 ** 2 && !st.hitIds.has(id)) {
-              st.hitIds.add(id);
-              bumpHitTally(st, it.type === 'drum' ? 'drum' : 'cone');
-              registerAirCombo(st, box, popupFnRef.current);
-              if (it.type === 'drum' && st.newProps) {
-                it.spilled = true;
-                box.oiled = true;
-                st.items.push({
-                  type: 'oilSpill',
-                  x: it.x + 10,
-                  id: `spill-${st.items.length}-${it.x | 0}`,
-                });
-                box.vy = Math.min(box.vy, -4);
-                box.spin *= -1.1;
-                if (christmasRef.current) {
-                  playChristmasSfx('ice', sfxMutedRef.current);
-                } else if (halloweenRef.current) {
-                  playHalloweenSfx('slime', sfxMutedRef.current);
-                }
-                st.message = christmasRef.current
-                  ? 'Festive barrel burst — sheet of black ice!'
-                  : halloweenRef.current
-                    ? 'Witch cauldron burst — ectoplasm slime!'
-                    : 'Oil drum burst — toolbox coated!';
-                popupFnRef.current?.(oilSpillGrade(halloweenRef.current, christmasRef.current), 1200);
-              } else {
-                box.vx *= 0.92;
-                box.vy = Math.min(box.vy, -5);
-                box.spin *= -1;
-                st.message = it.type === 'cone'
-                  ? (christmasRef.current
-                    ? 'Mini Christmas tree ping!'
-                    : halloweenRef.current
-                      ? 'Candy-corn witch hat ping!'
-                      : 'Traffic cone ping!')
-                  : (christmasRef.current
-                    ? 'Festive nog barrel clang!'
-                    : halloweenRef.current
-                      ? 'Witch cauldron clang!'
-                      : 'Oil drum clang!');
-              }
-              syncHud(st);
-            }
-          } else if (it.type === 'flightCoin' && st.v2 && !it.collected) {
-            const dx = box.x - it.x;
-            const dy = box.y - (GROUND_Y - 52);
-            if (dx * dx + dy * dy < 28 ** 2) {
-              it.collected = true;
-              st.hitIds.add(id);
-              bumpHitTally(st, 'flightCoin');
-              if (!st.collectedCoinSlots) st.collectedCoinSlots = new Set();
-              st.collectedCoinSlots.add(it.slot);
-              st.coinsGrabbed = (st.coinsGrabbed || 0) + 1;
-              const amount = it.amount || FLIGHT_COIN_AMOUNT;
-              st.message = christmasRef.current
-                ? `Festive Gold Star! +${amount} coins to your wallet`
-                : halloweenRef.current
-                  ? `Trick-or-Treat candy! +${amount} coins to your wallet`
-                  : `Flight coin! +${amount} to your wallet`;
-              popupFnRef.current?.(flightCoinGrade(amount, halloweenRef.current, christmasRef.current), 1200);
-              onFlightCoinRef.current?.({
-                slot: it.slot,
-                amount,
-                dayKey: dayKeyRef.current,
-              });
-              syncHud(st);
-            }
-          }
-        }
-
-        if (box.y >= GROUND_Y - 10) {
-          box.y = GROUND_Y - 10;
-          if (st.v2 && st.airCombo) {
-            st.airCombo = 0;
-          }
-          const wetGrass = Boolean(st.v2 && st.windProfile?.mode === 'storm');
-          const bounceDamp = wetGrass
-            ? (tun.wetGrassBounceDamp ?? 0.1)
-            : (tun.bounceDamp ?? 0.36);
-          const bounceFric = wetGrass
-            ? (tun.wetGrassFriction ?? 0.62)
-            : (box.oiled ? tun.oilFriction : tun.friction);
-          const slideDrag = wetGrass
-            ? (tun.wetGrassGroundDrag ?? 0.82)
-            : (box.oiled ? tun.oilGroundDrag : tun.groundDrag);
-          const bounceMinVy = wetGrass
-            ? (tun.wetGrassBounceMinVy ?? 4.2)
-            : (tun.grassBounceMinVy ?? 2.35);
-          const impactVy = Math.abs(box.vy);
-          if (impactVy > bounceMinVy) {
-            box.vy = -box.vy * bounceDamp;
-            box.vx *= bounceFric;
-            box.spin *= wetGrass ? 0.55 : 0.92;
-            gfx?.play(wetGrass ? 'grass' : 'bounce', { vol: wetGrass ? 0.7 : 0.45, rate: 0.9 + Math.random() * 0.2 });
-            gfx?.dust(box.x, GROUND_Y, box.vx >= 0 ? 1 : -1);
-            if (impactVy > 4) gfx?.addShake(Math.min(6, impactVy * 0.35));
-            if (wetGrass && impactVy > 3.2) {
-              st.landThump = Math.max(st.landThump || 0, Math.min(14, 6 + Math.floor(impactVy)));
-              if (!st._wetThumpNoted) {
-                st._wetThumpNoted = true;
-                st.message = 'Wet grass — THUMP!';
-                syncHud(st);
-              }
-            }
-          } else {
-            box.vy = 0;
-            box.vx *= slideDrag;
-            // Extra bite once it's truly sliding (kills leftover tailwind crawl)
-            if (Math.abs(box.vx) > 0) {
-              box.vx *= wetGrass ? 0.96 : (box.oiled ? 0.995 : 0.988);
-            }
-            box.spin *= wetGrass ? 0.85 : (box.oiled ? 0.97 : 0.94);
-            box.onGround = true;
-            if (Math.abs(box.vx) < tun.stopSpeed) {
-              box.vx = 0;
-              const afterMachBoot = Boolean(st.punishRevenge?.afterBoot);
-              st.phase = PHASE.LANDED;
-              const dist = Math.floor(st.distance);
-
-              if (afterMachBoot) {
-                st.punishRevenge = null;
-                const maxAttempts = st.maxAttempts || MAX_ATTEMPTS;
-                if (st.attempt < maxAttempts) {
-                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Tap for attempt ${st.attempt + 1}/${maxAttempts}`;
-                } else if (competitiveRef.current) {
-                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Round locked.`;
-                } else {
-                  st.message = `Mach 2 boot done · scored ${formatDistance(st.roundBest)}. Tap for a new round`;
-                }
-                syncHud(st);
-              } else {
-                if (!Array.isArray(st.attemptDistances)) st.attemptDistances = [];
-                // Highest distance wins — negatives are valid (and hilarious)
-                const prevBest = st.attemptDistances.length === 0 ? null : st.roundBest;
-                if (prevBest === null || dist > prevBest) {
-                  st.roundBest = dist;
-                  st.roundBestUsedEnergyDrink = Boolean(st.superRageUsed);
-                }
-                st.attemptDistances = [...st.attemptDistances, dist];
-                if (dist > st.best) {
-                  st.best = dist;
-                  writeToolboxBest(dist);
-                }
-                if (st.punished) {
-                  setHaHaFlash(true);
-                  st.punishRevenge = {
-                    stage: 'wait',
-                    frame: 0,
-                    x: 0,
-                    facing: -1,
-                  };
-                  st.message = `Attempt ${st.attempt} · ${formatDistance(dist)}. HA-HA…`;
-                  const maxAttempts = st.maxAttempts || MAX_ATTEMPTS;
-                  const finalize = st.attempt >= maxAttempts;
-                  if (competitiveRef.current && st.lastSubmittedAttempt !== st.attempt) {
-                    st.lastSubmittedAttempt = st.attempt;
-                    if (finalize) {
-                      st.roundReported = true;
-                      setRoundDone(true);
-                    }
-                    onRoundCompleteRef.current?.({
-                      distanceM: st.roundBest,
-                      attempts: [...st.attemptDistances],
-                      energyDrinkUsed: Boolean(st.roundBestUsedEnergyDrink),
-                      finalize,
-                    });
-                  }
-                } else {
-                  const maxAttempts = st.maxAttempts || MAX_ATTEMPTS;
-                  const finalize = st.attempt >= maxAttempts;
-                  // Save every attempt (not only the last) so a reload cannot wipe a finished kick.
-                  if (competitiveRef.current && st.lastSubmittedAttempt !== st.attempt) {
-                    st.lastSubmittedAttempt = st.attempt;
-                    if (finalize) {
-                      st.roundReported = true;
-                      setRoundDone(true);
-                    }
-                    onRoundCompleteRef.current?.({
-                      distanceM: st.roundBest,
-                      attempts: [...st.attemptDistances],
-                      energyDrinkUsed: Boolean(st.roundBestUsedEnergyDrink),
-                      finalize,
-                    });
-                  }
-                  if (st.attempt < maxAttempts) {
-                    st.message = competitiveRef.current
-                      ? `Attempt ${st.attempt} · ${formatDistance(dist)}. Saving… Tap for attempt ${st.attempt + 1}/${maxAttempts}`
-                      : `Attempt ${st.attempt} · ${formatDistance(dist)}. Tap for attempt ${st.attempt + 1}/${maxAttempts}`;
-                  } else if (competitiveRef.current) {
-                    st.message = `Round locked · best ${formatDistance(st.roundBest)}. Saving score…`;
-                  } else {
-                    st.message = dist < 0
-                      ? `Round over · best ${formatDistance(st.roundBest)}. (Yes, negative is allowed.) Tap for a new round`
-                      : `Round over · best ${formatDistance(st.roundBest)}. Tap for a new round`;
-                  }
-                }
-                syncHud(st);
-              }
-            }
-          }
-        }
-
-        st.camX = box.x - W * 0.35;
-        if (st.frame % 6 === 0) syncHud(st);
       } else if (st.phase === PHASE.LANDED && st.punishRevenge && st.punishRevenge.stage !== 'done') {
         const pr = st.punishRevenge;
         const box = st.box;
@@ -4514,25 +5341,33 @@ function ToolboxKickGame({
       }
 
       if (st.kickFlash > 0) st.kickFlash -= 1;
+      if (st.camFlash > 0) st.camFlash -= 1;
 
-      // Camera pulls out as the toolbox speeds up (per sim tick @ 60 Hz)
-      const zoomTarget = st.phase === PHASE.FLIGHT
-        ? clamp(Math.sqrt(30 / Math.max(8, Math.hypot(st.box.vx, st.box.vy))), MIN_ZOOM, 1)
-        : 1;
-      st.zoom = (st.zoom || 1) + (zoomTarget - (st.zoom || 1)) * 0.06;
+      // Keep normal flight at crisp 1.0× zoom (zoom-in happens only during Peggle approach/hit).
+      st.zoom = 1;
+
+      if (st.phase !== PHASE.FLIGHT || st.dickCatch || st.chelleReact) {
+        const rawCamDx = st.camX - (st._prevCamX ?? st.camX);
+        st._prevCamX = st.camX;
+        const camDir = rawCamDx < 0 ? -1 : 1;
+        const smoothSceneryStep = 20 * (1 - Math.exp(-Math.abs(rawCamDx) / 20));
+        st.sceneryX = (st.sceneryX || 0) + camDir * smoothSceneryStep;
+      }
       } // end fixed-timestep while
       if (simSteps >= TOOLBOX_MAX_SIM_STEPS) simAccum = 0;
+      } // end else (normal sim)
 
       // Interpolate between sim ticks so high-Hz monitors stay butter-smooth
       // while gameplay speed stays locked at 60 Hz.
       if (!st._renderPrev) st._renderPrev = captureToolboxRenderPose(st);
       const poseNow = captureToolboxRenderPose(st);
-      const renderAlpha = simSteps >= TOOLBOX_MAX_SIM_STEPS
+      const renderAlpha = (peggleActive || simSteps >= TOOLBOX_MAX_SIM_STEPS)
         ? 1
         : (simAccum / TOOLBOX_SIM_DT);
       const pose = lerpToolboxRenderPose(st._renderPrev, poseNow, renderAlpha);
       const zoom = pose.zoom || 1;
       const cam = pose.camX;
+      const sceneryCam = pose.sceneryX;
       const boxDrawX = pose.boxX;
       const boxDrawY = pose.boxY;
       const boxDrawRot = pose.boxRot;
@@ -4545,12 +5380,23 @@ function ToolboxKickGame({
         ? 'storm'
         : (st.v2 && st.windProfile?.mode === 'steady' ? 'steady' : 'calm');
       const wetWorld = weatherMode === 'storm';
+      const biomeDrawn = (!isChristmas && !isHalloween)
+        ? drawBiomeWorldBackground(ctx, {
+          W,
+          H,
+          groundY: GROUND_Y,
+          camX: sceneryCam,
+          distanceKm: Math.max(0, (st.distance || 0) / 1000),
+          frame: animFrame,
+          gfx,
+        })
+        : null;
       if (isChristmas) {
         drawChristmasWorldBackground(ctx, {
           W,
           H,
           groundY: GROUND_Y,
-          camX: cam,
+          camX: sceneryCam,
           wet: wetWorld,
           frame: animFrame,
         });
@@ -4559,30 +5405,17 @@ function ToolboxKickGame({
           W,
           H,
           groundY: GROUND_Y,
-          camX: cam,
+          camX: sceneryCam,
           wet: wetWorld,
           frame: animFrame,
         });
-      } else {
-        const usedGfxBg = Boolean(
-          gfx?.drawWorldBackground(ctx, {
-            W,
-            H,
-            groundY: GROUND_Y,
-            camX: cam,
-            wet: wetWorld,
-            frame: animFrame,
-          }),
-        );
-        if (!usedGfxBg) {
-          drawSky(ctx, cam, weatherMode);
-          drawGround(ctx, cam, weatherMode);
-        }
+      } else if (!biomeDrawn) {
+        drawSky(ctx, sceneryCam, weatherMode);
+        drawGround(ctx, sceneryCam, weatherMode);
       }
 
       const mph = speedMphFromBox(st.box);
       gfx?.setSpeedLines(st.phase === PHASE.FLIGHT ? clamp((mph - 80) / 220, 0, 1) : 0);
-      gfx?.tickVfx();
       const shake = gfx?.getShake?.() || { x: 0, y: 0 };
 
       const thump = Math.max(0, st.landThump || 0);
@@ -4600,13 +5433,29 @@ function ToolboxKickGame({
       }
 
       const pivotX = W * 0.35;
-      const visMinSx = pivotX + (-200 - pivotX) / zoom;
-      const visMaxSx = pivotX + (W + 200 - pivotX) / zoom;
+      const fxZoom = st.peggleFx ? (1 + (st.peggleFx.peakZoom - 1) * dramaticEnv) : 1;
+      const renderZoom = zoom * fxZoom;
+      const boxSx = boxDrawX - cam;
+      const targetSx = (st.peggleFx && st.peggleFx.stage === 'approach')
+        ? clamp(st.peggleFx.targetX - cam, 90, W - 90)
+        : boxSx;
+      const focusX = st.peggleFx
+        ? pivotX + (boxSx + (targetSx - boxSx) * 0.45 - pivotX) * dramaticEnv
+        : pivotX;
+      const boxSy = clamp(boxDrawY, 100, GROUND_Y - 12);
+      const targetSy = (st.peggleFx && st.peggleFx.stage === 'approach')
+        ? clamp(st.peggleFx.targetY, 100, GROUND_Y - 12)
+        : boxSy;
+      const focusY = st.peggleFx
+        ? GROUND_Y + (boxSy + (targetSy - boxSy) * 0.4 - GROUND_Y) * dramaticEnv
+        : GROUND_Y;
+      const visMinSx = focusX + (-200 - focusX) / renderZoom;
+      const visMaxSx = focusX + (W + 200 - focusX) / renderZoom;
 
       ctx.save();
-      ctx.translate(pivotX, GROUND_Y);
-      ctx.scale(zoom, zoom);
-      ctx.translate(-pivotX, -GROUND_Y);
+      ctx.translate(focusX, focusY);
+      ctx.scale(renderZoom, renderZoom);
+      ctx.translate(-focusX, -focusY);
 
       ctx.fillStyle = isChristmas
         ? 'rgba(15, 23, 42, 0.55)'
@@ -4800,10 +5649,33 @@ function ToolboxKickGame({
             });
           }
         }
+        else if (it.type === 'socket10mm' && !it.collected) {
+          drawSocket10mm(ctx, sx, it.y ?? (GROUND_Y - 120), animFrame);
+        }
+        else if (it.type === 'ramp') {
+          drawMotRamp(ctx, sx, GROUND_Y);
+        }
+        else if (it.type === 'wash') {
+          drawJetWash(ctx, sx, GROUND_Y, animFrame);
+        }
+        else if (it.type === 'speedCam') {
+          drawSpeedCam(ctx, sx, GROUND_Y, animFrame, Boolean(it.flashed));
+        }
         else if (it.type === 'flightCoin' && !it.collected) {
+          if (!isChristmas && !isHalloween && it.altIdx === 0) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+            ctx.setLineDash([4, 6]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx, FLIGHT_COIN_ALTITUDES[0]);
+            ctx.lineTo(sx, FLIGHT_COIN_ALTITUDES[FLIGHT_COIN_ALTITUDES.length - 1]);
+            ctx.stroke();
+            ctx.restore();
+          }
           if (isChristmas) drawChristmasFlightCoin(ctx, sx, GROUND_Y, animFrame);
           else if (isHalloween) drawHalloweenFlightCoin(ctx, sx, GROUND_Y, animFrame);
-          else drawFlightCoin(ctx, sx, animFrame);
+          else drawFlightCoin(ctx, sx, animFrame, it.y ?? (GROUND_Y - 52));
         }
         else if (it.type === 'recordFlag' && it.marker) {
           drawRecordFlag(ctx, sx, it.marker);
@@ -4902,6 +5774,9 @@ function ToolboxKickGame({
       }
 
       const oiled = Boolean(st.box.oiled);
+      const equippedSkin = (!isChristmas && !isHalloween)
+        ? (cosmeticsRef.current?.equippedSkin || 'classic')
+        : 'classic';
       const drawBoxSprite = (sx, sy, rot, flying) => {
         if (isChristmas) {
           drawChristmasToolbox(ctx, sx, sy, rot, flying, oiled, animFrame);
@@ -4911,9 +5786,14 @@ function ToolboxKickGame({
           drawHalloweenToolbox(ctx, sx, sy, rot, flying, oiled, animFrame);
           return;
         }
-        if (gfx?.drawToolboxSprite(ctx, sx, sy, rot, flying, oiled)) return;
-        drawToolbox(ctx, sx, sy, rot, flying, oiled);
+        drawCustomToolbox(ctx, sx, sy, rot, flying, oiled, equippedSkin, animFrame, (dx, dy, dr, df) => {
+          if (gfx?.drawToolboxSprite(ctx, dx, dy, dr, df, oiled)) return;
+          drawToolbox(ctx, dx, dy, dr, df, oiled);
+        });
       };
+      if (st.phase === PHASE.FLIGHT && !isChristmas && !isHalloween) {
+        drawCosmeticTrail(ctx, trailParticlesRef.current, cam, trailScale);
+      }
       if (st.phase === PHASE.FLIGHT) {
         gfx?.drawTrailGhosts(ctx, {
           x: boxDrawX,
@@ -4966,16 +5846,92 @@ function ToolboxKickGame({
         }
       }
 
+      if (st.camFlash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(0.85, st.camFlash / 10)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      if (dramaticEnv > 0.01 && st.peggleFx) {
+        drawPeggleOverlay(ctx, {
+          W,
+          H,
+          focusX,
+          focusY,
+          zoomEnv: dramaticEnv,
+          color: st.peggleFx.color,
+          elapsed: st.peggleFx.elapsed,
+          stage: st.peggleFx.stage,
+        });
+      }
+
       if (st.v2 && (st.phase === PHASE.READY || st.phase === PHASE.POWER || st.phase === PHASE.ANGLE)) {
         drawWindSock(ctx, st.windNow || sampleWind(st.windProfile, animFrame), animFrame);
       }
 
       if (st.phase === PHASE.FLIGHT || st.phase === PHASE.LANDED) {
         drawTopStatsBar(ctx, st);
+        if (st.phase === PHASE.FLIGHT && (st.box.vx || 0) >= 0) {
+          const chaseTargets = (st.recordChases || [])
+            .filter((rc) => !st.passedRecordIds?.has(rc.id) && rc.distanceM > st.distance)
+            .map((rc) => {
+              if (rc.kind === 'pr_wr') {
+                return {
+                  kind: 'pr_wr',
+                  distanceM: rc.distanceM,
+                  label: 'CHASING · PR & WR',
+                  accent: '#fbbf24',
+                  glow: '#f59e0b',
+                  border: 'rgba(251,191,36,0.78)',
+                };
+              }
+              if (rc.kind === 'wr') {
+                return {
+                  kind: 'wr',
+                  distanceM: rc.distanceM,
+                  label: `CHASING · ${rc.label}`,
+                  accent: '#f472b6',
+                  glow: '#ec4899',
+                  border: 'rgba(244,114,182,0.75)',
+                };
+              }
+              return {
+                kind: 'pr',
+                distanceM: rc.distanceM,
+                label: 'CHASING · YOUR PR',
+                accent: '#c084fc',
+                glow: '#a855f7',
+                border: 'rgba(192,132,252,0.72)',
+              };
+            });
+          const nextRival = (st.rivals || []).find(
+            (r) => !st.passedRivalUids?.has(r.uid) && Number(r.distanceM) > st.distance,
+          );
+          if (nextRival) {
+            const rawName = String(nextRival.fullName || 'Rival').split(' ')[0];
+            const rivalDist = Number(nextRival.distanceM);
+            const matchedWr = chaseTargets.find(
+              (t) => (t.kind === 'wr' || t.kind === 'pr_wr') && Math.abs(t.distanceM - rivalDist) <= 1,
+            );
+            if (matchedWr) {
+              matchedWr.label = `CHASING · ${nextRival.rank ? `#${nextRival.rank} ` : ''}${rawName} · WR`;
+            } else {
+              chaseTargets.push({
+                kind: 'rival',
+                distanceM: rivalDist,
+                label: `CHASING · ${nextRival.rank ? `#${nextRival.rank} ` : ''}${rawName}`,
+                accent: '#38bdf8',
+                glow: '#0ea5e9',
+                border: 'rgba(56,189,248,0.62)',
+              });
+            }
+          }
+          chaseTargets.sort((a, b) => a.distanceM - b.distanceM);
+          if (chaseTargets.length > 0) drawChaseTickers(ctx, chaseTargets, st.distance, animFrame);
+        }
         if (st.phase === PHASE.FLIGHT) {
-          // Screen-space position of the toolbox after camera zoom (pivot at ground).
-          const screenBoxX = pivotX + (boxDrawX - cam - pivotX) * zoom;
-          const screenBoxY = GROUND_Y + (boxDrawY - GROUND_Y) * zoom;
+          // Screen-space position of the toolbox after camera zoom (pivot at focusX, focusY).
+          const screenBoxX = focusX + (boxDrawX - cam - focusX) * renderZoom;
+          const screenBoxY = focusY + (boxDrawY - focusY) * renderZoom;
           if (screenBoxY < STAT_BAR_H + 18) {
             drawToolboxOffscreenArrow(ctx, screenBoxX, animFrame);
           }
@@ -5011,37 +5967,65 @@ function ToolboxKickGame({
       if (st.phase === PHASE.FLIGHT || st.phase === PHASE.LANDED) {
         drawHitTally(ctx, st, isHalloween, isChristmas);
       }
+      if (biomeDrawn) {
+        drawBiomeHudPill(ctx, biomeDrawn, W, H);
+      }
 
       if (st.phase === PHASE.POWER || st.phase === PHASE.ANGLE) {
+        const isPower = st.phase === PHASE.POWER;
+        const label = isPower ? 'POWER — Space / tap to lock' : 'ANGLE — Space / tap (45° ideal)';
         const meterX = 24;
         const meterY = STAT_BAR_H + 12;
-        ctx.fillStyle = 'rgba(11,18,32,0.75)';
+        const padX = 12;
+        const meterH = 58;
+
+        ctx.save();
+        ctx.font = '700 12px Kenney Future Narrow, Kenney Future, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const labelW = ctx.measureText(label).width;
+        const meterW = Math.min(W - meterX * 2, Math.max(240, Math.ceil(labelW) + padX * 2 + 4));
+        const barW = meterW - padX * 2;
+        const barX = meterX + padX;
+        const barY = meterY + 30;
+        const barH = 14;
+
+        ctx.fillStyle = 'rgba(11,18,32,0.82)';
         ctx.beginPath();
-        ctx.roundRect(meterX, meterY, 200, 56, 8);
+        ctx.roundRect(meterX, meterY, meterW, meterH, 10);
         ctx.fill();
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '12px Kenney Future Narrow, Kenney Future, system-ui, sans-serif';
-        if (st.phase === PHASE.POWER) {
-          ctx.fillText('POWER — Space / tap to lock', meterX + 10, meterY + 18);
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(meterX + 10, meterY + 28, 180, 14);
-          const pw = st.power * 180;
-          const grad = ctx.createLinearGradient(meterX + 10, 0, meterX + 190, 0);
+        ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(label, barX, meterY + 17, barW);
+
+        // Bar track (clipped to rounded rect)
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(barX, barY, barW, barH, 5);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.clip();
+
+        if (isPower) {
+          const pw = clamp(st.power, 0, 1) * barW;
+          const grad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
           grad.addColorStop(0, '#22c55e');
           grad.addColorStop(0.7, '#eab308');
           grad.addColorStop(1, '#ef4444');
           ctx.fillStyle = grad;
-          ctx.fillRect(meterX + 10, meterY + 28, pw, 14);
+          ctx.fillRect(barX, barY, pw, barH);
         } else {
-          ctx.fillText('ANGLE — Space / tap (45Â° ideal)', meterX + 10, meterY + 18);
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(meterX + 10, meterY + 28, 180, 14);
           ctx.fillStyle = 'rgba(34,197,94,0.35)';
-          ctx.fillRect(meterX + 10 + 180 * 0.42, meterY + 28, 180 * 0.16, 14);
-          const t = (st.angleDeg - 15) / 60;
+          ctx.fillRect(barX + barW * 0.42, barY, barW * 0.16, barH);
+          const t = clamp((st.angleDeg - 15) / 60, 0, 1);
           ctx.fillStyle = '#38bdf8';
-          ctx.fillRect(meterX + 10, meterY + 28, t * 180, 14);
+          ctx.fillRect(barX, barY, t * barW, barH);
         }
+        ctx.restore();
+        ctx.restore();
       }
 
       if (st.phase === PHASE.ANGLE) {
@@ -5113,6 +6097,7 @@ function ToolboxKickGame({
 
     raf = requestAnimationFrame(step);
     return () => {
+      playPeggleSfx('stop');
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', syncCanvasSize);
       ro?.disconnect();
@@ -5184,392 +6169,353 @@ function ToolboxKickGame({
     return () => window.removeEventListener('keydown', onKey);
   }, [doSpace, doCheatY, doCheatU, doCheatSpawn, doCheatPunish]);
 
-  return (
-    <div className="space-y-3 w-full max-w-none">
-      {devCheats && cheatPunished ? (
-        <div className="mx-3 sm:mx-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-100">
-          Punishment cheat ON (P to toggle) — 10% · coaches · HA-HA · Little Dick Mach 2
-        </div>
-      ) : null}
-      <div className="px-3 sm:px-4">
-        <GameUiPanel dark flush className="!rounded-xl" bodyClassName="!py-2 !px-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <p className="gui-font-narrow text-slate-200">{hud.message}</p>
-            <div className="flex flex-wrap gap-3 text-xs text-slate-400 gui-font-narrow">
-              <span>
-                Attempt{' '}
-                <span className="text-orange-200 font-semibold tabular-nums">
-                  {hud.attempt || 1}/{mode === 'allOrNothing' ? 1 : (TOOLBOX_V2_DEV && (devCheats || forceV2) ? MAX_ATTEMPTS_DEV_V2 : MAX_ATTEMPTS)}
-                </span>
-              </span>
-              <span>
-                Round best{' '}
-                <span className="text-sky-200 font-semibold tabular-nums">
-                  {formatDistance(hud.roundBest || 0)}
-                </span>
-              </span>
-              <span>
-                All-time{' '}
-                <span className="text-amber-200 font-semibold tabular-nums">
-                  {formatDistance(hud.best)}
-                </span>
-              </span>
-              {TOOLBOX_V2_LIVE || (TOOLBOX_V2_DEV && (devCheats || forceV2)) ? (
-                <>
-                  <span>
-                    Wind{' '}
-                    <span className="text-sky-200 font-semibold">{hud.windLabel || 'Calm'}</span>
-                  </span>
-                  {(hud.airCombo || 0) >= 2 ? (
-                    <span>
-                      Combo{' '}
-                      <span className="text-amber-200 font-semibold tabular-nums">×{hud.airCombo}</span>
-                    </span>
-                  ) : null}
-                </>
-              ) : null}
-              {hud.fortuneMult === FORTUNE_SNAKE_MULT ? (
-                <span className="text-amber-200 font-semibold">Fortune ×3</span>
-              ) : hud.fortuneMult === FORTUNE_MISS_MULT ? (
-                <span className="text-rose-300 font-semibold">Fortune −25%</span>
-              ) : null}
-            </div>
-          </div>
-        </GameUiPanel>
-      </div>
+  const maxAttemptsDisplay = hud.maxAttempts || (mode === 'allOrNothing'
+    ? 1
+    : ((TOOLBOX_V2_DEV && devCheats) ? MAX_ATTEMPTS_DEV_V2 : MAX_ATTEMPTS));
+  const primaryLabel = hud.phase === PHASE.READY
+    ? 'Kick'
+    : hud.phase === PHASE.POWER
+      ? 'Lock Power'
+      : hud.phase === PHASE.ANGLE
+        ? 'Lock Angle'
+        : hud.phase === PHASE.LANDED
+          ? ((hud.attempt || 1) < maxAttemptsDisplay ? 'Next Go' : (competitive ? 'Round Done' : 'New Round'))
+          : 'Tap / Space';
 
-      <div
-        ref={stageRef}
-        className="cl-dark-surface relative w-full overflow-hidden border-y border-[#1a2540] bg-[#0b1220] sm:rounded-none rounded-none [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:min-h-screen [&:fullscreen]:w-screen"
+  const activeForecast = yardForecast || yardForecastRef.current;
+  const activeBounties = Array.isArray(bounties) ? bounties : bountiesRef.current;
+  const activeClaimed = Array.isArray(claimedBounties) ? claimedBounties : [];
+
+  const topBarNode = (
+    <ToolboxTopBar
+      forecast={activeForecast}
+      bounties={activeBounties}
+      claimedBounties={activeClaimed}
+      attemptStrip={attemptStrip}
+      formatDistance={formatDistance}
+      walletBalance={coinsBalance}
+      activeDrawer={activeDrawer}
+      onToggleDrawer={onToggleDrawer}
+      sfxMuted={sfxMuted}
+      onToggleSfx={() => {
+        gfxRef.current?.unlock();
+        setSfxMuted((m) => !m);
+      }}
+      fullscreen={fullscreen}
+      onToggleFullscreen={toggleFullscreen}
+      practice={practice}
+      practiceTheme={practiceTheme}
+      onPracticeTheme={onPracticeTheme}
+      seasonalLabel={seasonalLabel}
+    />
+  );
+
+  const devToolsNode = (!competitive && devCheats) ? (
+    <div className="flex flex-wrap gap-1.5 items-center pt-1.5 border-t border-slate-800/80">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-300/90 mr-1">
+        Dev:
+      </span>
+      <button
+        type="button"
+        onClick={doCheatY}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-amber-500/40 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20"
       >
-        <RpgPopup popup={popup} />
-        {hud.phase === PHASE.READY && fortuneUi?.mode ? (
-          <div
-            className={`absolute inset-0 z-[25] flex items-center justify-center bg-black/45 px-4 pointer-events-auto ${
-              fortuneUi.mode === 'result' ? 'cursor-pointer' : ''
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (fortuneUi.mode !== 'result') return;
-              if (fortuneTimerRef.current) {
-                window.clearTimeout(fortuneTimerRef.current);
-                fortuneTimerRef.current = null;
-              }
-              beginPowerMeter({ inputGraceMs: 550 });
-            }}
-          >
-            <div className="w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-              <GameUiPanel
-                title={
-                  fortuneUi.mode === 'choice'
-                    ? 'Before you kick…'
-                    : fortuneUi.mode === 'rolling'
-                      ? 'Rolling…'
-                      : fortuneUi.snakeEyes
-                        ? 'Snake eyes!'
-                        : 'Fortune result'
-                }
-                header="yellow"
-                dark
-              >
-                {fortuneUi.mode === 'choice' ? (
-                  <div className="space-y-3 text-center">
-                    <p className="text-xs text-slate-300 leading-relaxed">
-                      Kick normally, or risk the Dice of Fortune — snake eyes (1+1) = ×3 launch power;
-                      anything else = −25% power.
-                    </p>
-                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
-                      <GameUiButton
-                        variant="accent"
-                        muted={sfxMuted}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          chooseKick();
-                        }}
-                        className="!flex-col !h-auto !py-3"
-                      >
-                        Kick
-                        <span className="block text-[10px] font-normal opacity-80 mt-1 normal-case tracking-normal">
-                          Normal power · Space / tap
-                        </span>
-                      </GameUiButton>
-                      <GameUiButton
-                        variant="danger"
-                        muted={sfxMuted}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          chooseFortune();
-                        }}
-                        className="!flex-col !h-auto !py-3"
-                      >
-                        Dice of Fortune
-                        <span className="block text-[10px] font-normal opacity-80 mt-1 normal-case tracking-normal">
-                          Snake eyes ×3 · else −25%
-                        </span>
-                      </GameUiButton>
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="space-y-2 text-center"
-                    onClick={(e) => {
-                      if (fortuneUi.mode !== 'result') return;
-                      e.stopPropagation();
-                      if (fortuneTimerRef.current) {
-                        window.clearTimeout(fortuneTimerRef.current);
-                        fortuneTimerRef.current = null;
-                      }
-                      beginPowerMeter({ inputGraceMs: 550 });
-                    }}
-                  >
-                    <div className="flex items-center justify-center gap-4 py-2">
-                      <FortuneDieFace value={fortuneUi.d1} />
-                      <FortuneDieFace value={fortuneUi.d2} />
-                    </div>
-                    {fortuneUi.mode === 'result' ? (
-                      <>
-                        <p className={`gui-font-narrow text-sm font-semibold ${fortuneUi.snakeEyes ? 'text-amber-200' : 'text-rose-200'}`}>
-                          {fortuneUi.snakeEyes ? '×3 launch power' : '−25% launch power'}
-                        </p>
-                        <p className="text-[10px] text-slate-500">Tap to continue</p>
-                      </>
-                    ) : (
-                      <p className="text-xs text-slate-400">Lady luck is deciding…</p>
-                    )}
-                  </div>
-                )}
-              </GameUiPanel>
-            </div>
-          </div>
-        ) : null}
-        {haHaFlash ? (
-          <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none bg-black/35">
-            <img
-              src="/toolbox-kick/nelson-ha-ha.gif"
-              alt="HA-HA!"
-              className="max-h-[85%] max-w-[90%] object-contain drop-shadow-2xl"
-            />
-          </div>
-        ) : null}
-        {qteFlash ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              doSpace();
-            }}
-            className={`absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 cursor-pointer border-0 ${
-              qteFlash === 'go'
-                ? 'bg-amber-500/25 animate-pulse'
-                : 'bg-black/40'
-            }`}
-          >
-            <span
-              className={`text-4xl sm:text-5xl font-black tracking-tight drop-shadow-lg ${
-                qteFlash === 'go' ? 'text-amber-200' : 'text-slate-200'
-              }`}
-            >
-              {qteFlash === 'go' ? 'TAP NOW!' : 'Get ready…'}
-            </span>
-            <span className="text-sm font-semibold text-slate-100/90 px-4 text-center">
-              {qteFlash === 'go'
-                ? 'Space / tap here — stop the kickback!'
-                : 'Little Dick has the toolbox…'}
-            </span>
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            gfxRef.current?.unlock();
-            setSfxMuted((m) => !m);
-          }}
-          className="gui-btn gui-btn--sm gui-btn--grey absolute top-[5.6rem] right-2 z-20"
-          aria-pressed={sfxMuted}
-          title={sfxMuted ? 'Unmute sound' : 'Mute sound'}
-        >
-          {sfxMuted ? 'SFX off' : 'SFX on'}
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleFullscreen();
-          }}
-          className="gui-btn gui-btn--sm gui-btn--grey absolute top-[7.85rem] right-2 z-20"
-          aria-pressed={fullscreen}
-        >
-          {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-        </button>
-        <canvas
-          ref={canvasRef}
-          width={W}
-          height={H}
-          className={`block w-full h-auto touch-none cursor-pointer${
-            fullscreen ? ' max-h-screen w-auto max-w-[min(100vw,calc(100vh*960/420))] mx-auto' : ''
-          }`}
-          style={{ imageRendering: 'auto', aspectRatio: `${W} / ${H}` }}
-          tabIndex={0}
-          role="img"
-          aria-label="Little Dicks Toolbox game canvas"
-          onClick={() => {
-            canvasRef.current?.focus();
-            doSpace();
-          }}
-        />
-        {gfxReady ? (
-          <p className="absolute bottom-1 left-2 z-10 text-[9px] text-slate-500/80 pointer-events-none">
-            Art &amp; SFX · Kenney.nl (CC0)
-          </p>
-        ) : null}
-      </div>
+        Y · {christmas ? 'Festive' : halloween ? 'Grave' : 'Smoker'}
+      </button>
+      <button
+        type="button"
+        onClick={doCheatU}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-sky-500/40 bg-sky-500/10 text-sky-100 hover:bg-sky-500/20"
+      >
+        U · Nudge
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('macan')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-purple-500/40 bg-purple-500/10 text-purple-100 hover:bg-purple-500/20"
+      >
+        M · Macan
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('chelle')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20"
+      >
+        C · Chelle
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('littleDick')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-rose-500/40 bg-rose-500/10 text-rose-100 hover:bg-rose-500/20"
+      >
+        L · Dick
+      </button>
+      <button
+        type="button"
+        onClick={doCheatPunish}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-slate-500/40 bg-slate-500/10 text-slate-200 hover:bg-slate-500/20"
+      >
+        P · Punish{cheatPunished ? ' ON' : ''}
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('socket10mm')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-amber-400/40 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20"
+      >
+        10mm
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('ramp')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-yellow-400/40 bg-yellow-400/10 text-yellow-100 hover:bg-yellow-400/20"
+      >
+        Ramp
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('wash')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-cyan-400/40 bg-cyan-400/10 text-cyan-100 hover:bg-cyan-400/20"
+      >
+        Wash
+      </button>
+      <button
+        type="button"
+        onClick={() => doCheatSpawn('speedCam')}
+        className="px-2 py-0.5 rounded-md text-[11px] font-medium border border-rose-400/40 bg-rose-400/10 text-rose-100 hover:bg-rose-400/20"
+      >
+        Cam
+      </button>
+    </div>
+  ) : null;
 
-      <div className="flex flex-wrap gap-2 px-3 sm:px-4 items-center">
-        <GameUiButton
-          variant="accent"
-          muted={sfxMuted}
-          onClick={doSpace}
-          disabled={competitive && roundDone}
+  const bottomDockNode = (
+    <ToolboxActionDock
+      phase={hud.phase}
+      message={hud.message}
+      attempt={hud.attempt || 1}
+      maxAttempts={maxAttemptsDisplay}
+      windLabel={hud.windLabel || 'Calm'}
+      roundBestLabel={formatDistance(hud.roundBest || 0)}
+      allTimeLabel={formatDistance(hud.best)}
+      fortuneMult={hud.fortuneMult}
+      primaryLabel={primaryLabel}
+      primaryDisabled={competitive && roundDone}
+      onPrimary={doSpace}
+      rageAvailable={rageAvailable}
+      rageArmed={rageArmed}
+      rageBusy={rageBusy}
+      roundDone={roundDone}
+      competitive={competitive}
+      onArmRage={armSuperRage}
+      doubleSpeedArmed={doubleSpeedArmed}
+      doubleSpeedBusy={doubleSpeedBusy}
+      doubleSpeedCost={DOUBLE_SPEED_COST}
+      canAffordDoubleSpeed={!(
+        typeof onBuyDoubleSpeed === 'function'
+        && Number.isFinite(coinsBalance)
+        && coinsBalance < DOUBLE_SPEED_COST
+      )}
+      onArmDoubleSpeed={armDoubleSpeed}
+      rageError={rageError}
+      doubleSpeedError={doubleSpeedError}
+      onNewRound={!competitive ? () => initShot({ keepBest: true, attempt: 1, freshRound: true }) : null}
+      onChangeMode={!competitive ? onChangeMode : null}
+      devTools={devToolsNode}
+      runNotice={devCheats && cheatPunished ? 'Punish cheat ON' : runNotice}
+    />
+  );
+
+  return (
+    <ToolboxWindowFrame frameRef={stageRef} topBar={topBarNode} bottomDock={bottomDockNode}>
+      <RpgPopup popup={popup} />
+      {drawerOverlay}
+      {hud.phase === PHASE.READY && fortuneUi?.mode && !activeDrawer ? (
+        <div
+          className={`absolute inset-0 z-[25] flex items-center justify-center bg-slate-950/60 backdrop-blur-[2px] px-4 pointer-events-auto ${
+            fortuneUi.mode === 'result' ? 'cursor-pointer' : ''
+          }`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (fortuneUi.mode !== 'result') return;
+            if (fortuneTimerRef.current) {
+              window.clearTimeout(fortuneTimerRef.current);
+              fortuneTimerRef.current = null;
+            }
+            beginPowerMeter({ inputGraceMs: 550 });
+          }}
         >
-          Space / tap {hud.phase === PHASE.READY ? '· Kick' : 'action'}
-        </GameUiButton>
-        {(rageAvailable || rageArmed) && !roundDone ? (
-          <GameUiButton
-            variant="danger"
-            muted={sfxMuted}
-            pressed={rageArmed}
-            onClick={armSuperRage}
-            disabled={rageBusy || rageArmed || (competitive && !rageAvailable && !rageArmed)}
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-700/90 bg-slate-900/95 p-5 shadow-2xl space-y-3 text-center"
+            onClick={(e) => e.stopPropagation()}
           >
-            {rageBusy
-              ? 'Chugging…'
-              : rageArmed
-                ? 'Energy drink active · next kick'
-                : 'Drink energy drink (+80%)'}
-          </GameUiButton>
-        ) : null}
-        {!roundDone ? (
-          <GameUiButton
-            variant="primary"
-            muted={sfxMuted}
-            pressed={doubleSpeedArmed}
-            onClick={armDoubleSpeed}
-            disabled={
-              doubleSpeedBusy
-              || doubleSpeedArmed
-              || (
-                typeof onBuyDoubleSpeed === 'function'
-                && Number.isFinite(coinsBalance)
-                && coinsBalance < DOUBLE_SPEED_COST
-              )
-            }
-            title={
-              Number.isFinite(coinsBalance)
-                ? `${coinsBalance} coins available`
-                : `${DOUBLE_SPEED_COST} coins`
-            }
-          >
-            {doubleSpeedBusy
-              ? 'Buying…'
-              : doubleSpeedArmed
-                ? 'Double speed active · next kick'
-                : `Double speed ×2 · ${DOUBLE_SPEED_COST} coins`}
-          </GameUiButton>
-        ) : null}
-        {!competitive ? (
-          <>
-            <GameUiButton
-              variant="neutral"
-              line
-              muted={sfxMuted}
-              onClick={() => initShot({ keepBest: true, attempt: 1, freshRound: true })}
-            >
-              New round
-            </GameUiButton>
-            {devCheats ? (
-              <div className="w-full pt-1 space-y-1.5">
-                <div className="flex flex-wrap gap-1.5 items-center">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 mr-1">
-                    Dev Spawns &amp; Cheats:
-                  </span>
+            <h3 className="text-lg font-black tracking-tight text-amber-200">
+              {fortuneUi.mode === 'choice'
+                ? 'Before you kick…'
+                : fortuneUi.mode === 'rolling'
+                  ? 'Rolling the dice…'
+                  : fortuneUi.snakeEyes
+                    ? 'SNAKE EYES!'
+                    : 'Fortune result'}
+            </h3>
+            {fortuneUi.mode === 'choice' ? (
+              <>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Kick normally, or risk the Dice of Fortune — snake eyes (1+1) = <span className="text-amber-200 font-semibold">×3 launch power</span>;
+                  anything else = <span className="text-rose-300 font-semibold">−25% power</span>.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={doCheatY}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-100 hover:bg-amber-500/20"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      chooseKick();
+                    }}
+                    className="rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black px-4 py-3 text-sm transition shadow-lg"
                   >
-                    Y · {christmas ? 'Perfect / Festive Boost' : halloween ? 'Perfect / Grave Boost' : 'Perfect / Smoker Boost'}
+                    Kick
+                    <span className="block text-[10px] font-semibold opacity-80 mt-0.5">
+                      Normal power · Space / tap
+                    </span>
                   </button>
                   <button
                     type="button"
-                    onClick={doCheatU}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-sky-500/40 bg-sky-500/10 text-sky-100 hover:bg-sky-500/20"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      chooseFortune();
+                    }}
+                    className="rounded-xl border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-bold px-4 py-3 text-sm transition shadow-lg"
                   >
-                    U · Speed Nudge
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => doCheatSpawn('macan')}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-purple-500/40 bg-purple-500/10 text-purple-100 hover:bg-purple-500/20"
-                  >
-                    M · {christmas ? 'Spawn Sleigh-Macan' : halloween ? 'Spawn Bat-Macan' : 'Spawn Julies Car'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => doCheatSpawn('chelle')}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-fuchsia-500/40 bg-fuchsia-500/10 text-fuchsia-100 hover:bg-fuchsia-500/20"
-                  >
-                    C · {christmas ? 'Spawn Elf Chelle' : halloween ? 'Spawn Witch Chelle' : 'Spawn Chelle'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => doCheatSpawn('littleDick')}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-rose-500/40 bg-rose-500/10 text-rose-100 hover:bg-rose-500/20"
-                  >
-                    L · {christmas ? 'Spawn Santa Dick' : halloween ? 'Spawn Count Dickula' : 'Spawn Little Dick'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={doCheatPunish}
-                    className="px-2.5 py-1 rounded-md text-xs font-medium border border-slate-500/40 bg-slate-500/10 text-slate-200 hover:bg-slate-500/20"
-                  >
-                    P · Toggle Punish
+                    🎲 Dice of Fortune
+                    <span className="block text-[10px] font-medium text-rose-200/85 mt-0.5">
+                      Snake eyes ×3 · else −25%
+                    </span>
                   </button>
                 </div>
+              </>
+            ) : (
+              <div
+                className="space-y-2"
+                onClick={(e) => {
+                  if (fortuneUi.mode !== 'result') return;
+                  e.stopPropagation();
+                  if (fortuneTimerRef.current) {
+                    window.clearTimeout(fortuneTimerRef.current);
+                    fortuneTimerRef.current = null;
+                  }
+                  beginPowerMeter({ inputGraceMs: 550 });
+                }}
+              >
+                <div className="flex items-center justify-center gap-4 py-2">
+                  <FortuneDieFace value={fortuneUi.d1} />
+                  <FortuneDieFace value={fortuneUi.d2} />
+                </div>
+                {fortuneUi.mode === 'result' ? (
+                  <>
+                    <p className={`text-sm font-bold ${fortuneUi.snakeEyes ? 'text-amber-200' : 'text-rose-200'}`}>
+                      {fortuneUi.snakeEyes ? '×3 launch power' : '−25% launch power'}
+                    </p>
+                    <p className="text-[11px] text-slate-400">Tap to continue</p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-400">Lady luck is deciding…</p>
+                )}
               </div>
-            ) : null}
-          </>
-        ) : null}
-        {!competitive && typeof onChangeMode === 'function' ? (
-          <GameUiButton variant="primary" line muted={sfxMuted} onClick={onChangeMode}>
-            Change mode
-          </GameUiButton>
-        ) : null}
-        {Number.isFinite(coinsBalance) ? (
-          <GameUiBadge className="ml-auto">
-            {coinsBalance} coins
-          </GameUiBadge>
-        ) : null}
-      </div>
-      {rageError ? <p className="text-xs text-rose-300 px-3 sm:px-4">{rageError}</p> : null}
-      {doubleSpeedError ? <p className="text-xs text-rose-300 px-3 sm:px-4">{doubleSpeedError}</p> : null}
-      {rageArmed ? (
-        <p className="text-xs text-rose-200/90 px-3 sm:px-4">
-          Energy drink active — next kick gets +80% speed. One drink per week; everyone refills Monday.
+            )}
+          </div>
+        </div>
+      ) : null}
+      {speedTicketUi && hud.phase === PHASE.LANDED && !activeDrawer ? (
+        <div
+          className="absolute inset-0 z-[32] flex items-center justify-center bg-slate-950/70 backdrop-blur-[2px] px-4 pointer-events-auto"
+          onClick={(e) => {
+            e.stopPropagation();
+            doSpace();
+          }}
+        >
+          <SpeedingTicketCard
+            mph={speedTicketUi.mph}
+            location={speedTicketUi.location}
+            reward={speedTicketUi.reward}
+            capHit={speedTicketUi.capHit}
+            formatSpeed={(m) => formatSpeedReadout(m).label}
+            actionLabel={
+              speedTicketUi.nextAttempt
+                ? (speedTicketUi.reward === 'bonus_go'
+                  ? `Take Bonus Go (${speedTicketUi.nextAttempt}/${speedTicketUi.maxAttempts})`
+                  : `Next Go (${speedTicketUi.nextAttempt}/${speedTicketUi.maxAttempts})`)
+                : 'Play Again'
+            }
+            onAction={doSpace}
+          />
+        </div>
+      ) : null}
+      {haHaFlash ? (
+        <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none bg-black/35">
+          <img
+            src="/toolbox-kick/nelson-ha-ha.gif"
+            alt="HA-HA!"
+            className="max-h-[85%] max-w-[90%] object-contain drop-shadow-2xl"
+          />
+        </div>
+      ) : null}
+      {qteFlash ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            doSpace();
+          }}
+          className={`absolute inset-0 z-40 flex flex-col items-center justify-center gap-2 cursor-pointer border-0 ${
+            qteFlash === 'go' ? 'bg-amber-500/25' : 'bg-black/40'
+          }`}
+        >
+          <span
+            className={`text-4xl sm:text-5xl font-black tracking-tight drop-shadow-lg ${
+              qteFlash === 'go' ? 'text-amber-200' : 'text-slate-200'
+            }`}
+          >
+            {qteFlash === 'go' ? 'TAP NOW!' : 'Get ready…'}
+          </span>
+          {qteFlash === 'go' ? (
+            <div className="w-48 h-2.5 rounded-full bg-slate-900/80 border border-slate-600/60 overflow-hidden">
+              <div
+                className="h-full transition-all duration-75"
+                style={{
+                  width: `${Math.round(qteProgress * 100)}%`,
+                  backgroundColor: qteProgress > 0.55 ? '#22c55e' : qteProgress > 0.28 ? '#f59e0b' : '#ef4444',
+                }}
+              />
+            </div>
+          ) : null}
+          <span className="text-sm font-semibold text-slate-100/90 px-4 text-center">
+            {qteFlash === 'go'
+              ? 'Space / tap here — stop the kickback!'
+              : 'Little Dick has the toolbox…'}
+          </span>
+        </button>
+      ) : null}
+      <canvas
+        ref={canvasRef}
+        width={W}
+        height={H}
+        className={`block w-full h-auto touch-none cursor-pointer${
+          fullscreen ? ' max-h-[calc(100vh-112px)] w-auto max-w-[min(100vw,calc((100vh-112px)*960/420))] mx-auto' : ''
+        }`}
+        style={{ imageRendering: 'auto', aspectRatio: `${W} / ${H}` }}
+        tabIndex={0}
+        role="img"
+        aria-label="Little Dicks Toolbox game canvas"
+        onClick={() => {
+          canvasRef.current?.focus();
+          doSpace();
+        }}
+      />
+      {gfxReady ? (
+        <p className="absolute bottom-1 left-2 z-10 text-[9px] text-slate-400/75 pointer-events-none">
+          Art &amp; SFX · Kenney.nl (CC0)
         </p>
       ) : null}
-      {doubleSpeedArmed ? (
-        <p className="text-xs text-cyan-200/90 px-3 sm:px-4">
-          Double speed active — next kick launches at ×2 speed
-          {typeof onBuyDoubleSpeed === 'function' ? ` (${DOUBLE_SPEED_COST} coins spent)` : ' (practice)'}.
-          {Number.isFinite(coinsBalance) ? ` Balance: ${coinsBalance}.` : ''}
-        </p>
-      ) : Number.isFinite(coinsBalance) && !roundDone ? (
-        <p className="text-xs text-slate-500 px-3 sm:px-4">
-          Coin balance: {coinsBalance}. Spend {DOUBLE_SPEED_COST} for a ×2 launch on your next kick.
-        </p>
-      ) : null}
-    </div>
+    </ToolboxWindowFrame>
   );
 }
 
@@ -5664,54 +6610,11 @@ function IntroBubble({ open, onClose, halloween = false, christmas = false }) {
   );
 }
 
-function ModeSelect({ onPick, competitive = false, busy = false, halloween = false, christmas = false }) {
-  return (
-    <GameUiPanel
-      title={christmas ? "🎄 Pick your festive kick" : halloween ? "🎃 Pick your cursed kick" : "Pick your kick"}
-      header={christmas ? "green" : halloween ? "red" : "blue"}
-      dark
-    >
-      <p className="text-sm text-slate-200 mb-3">
-        {christmas
-          ? 'How do you want to boot the gift-wrapped toolbox?'
-          : halloween
-            ? 'How do you want to boot the cursed Jack-o\'-Lantern?'
-            : 'How do you want to boot Dick\'s toolbox?'}
-        {competitive
-          ? christmas
-            ? ' One competitive round per day — best distance tops Santa’s leaderboard. One festive energy drink per week (refills Monday).'
-            : halloween
-              ? ' One competitive round per day — best distance haunts today’s leaderboard. One witch’s brew per week (refills Monday).'
-              : ' One competitive round per day — pick a mode, then your best distance hits today’s leaderboard. One energy drink per week (refills Monday).'
-          : ''}
-      </p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onPick('allOrNothing')}
-          className="gui-card gui-card--dark text-left px-4 py-4 space-y-1 disabled:opacity-50 border-rose-400/50"
-        >
-          <p className="gui-font-narrow text-base font-semibold text-rose-100">All or nothing</p>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            One chance only. Slower power and angle bars — be careful.
-          </p>
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onPick('careful')}
-          className="gui-card gui-card--dark text-left px-4 py-4 space-y-1 disabled:opacity-50 border-sky-400/50"
-        >
-          <p className="gui-font-narrow text-base font-semibold text-sky-100">3 goes</p>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Three attempts. Normal-speed bars. Best of three counts.
-          </p>
-        </button>
-      </div>
-      {busy ? <p className="gui-font-narrow text-xs text-slate-400 mt-3 uppercase">Locking today’s round…</p> : null}
-    </GameUiPanel>
-  );
+function badgesFromHighlights(highlights) {
+  const raw = Array.isArray(highlights?.badges) ? highlights.badges : [];
+  return raw
+    .map((key) => HIGHLIGHT_BADGE_META[key])
+    .filter(Boolean);
 }
 
 export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas = false } = {}) {
@@ -5720,14 +6623,51 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
   const [themeMode, setThemeMode] = useState(() => (
     defaultChristmas ? 'christmas' : defaultHalloween ? 'halloween' : 'classic'
   ));
+  const [activeDrawer, setActiveDrawer] = useState(null);
+  const [sandboxCosmetics, setSandboxCosmetics] = useState({
+    ownedSkins: TOOLBOX_SKINS.map((s) => s.id),
+    equippedSkin: 'classic',
+    ownedTrails: TOOLBOX_TRAILS.map((t) => t.id),
+    equippedTrail: 'classic',
+  });
   const christmasMode = themeMode === 'christmas';
   const halloweenMode = themeMode === 'halloween';
   /** Preview what staff see in Fun daily (not practice). */
   const [drinkPreview, setDrinkPreview] = useState('ready'); // ready | empty
   const todayKey = getLondonDayKey();
+  const sandboxForecast = getDailyYardForecast(todayKey);
+  const sandboxBounties = getDailyBounties(todayKey);
   const previewRage = drinkPreview === 'ready'
     ? { available: true, refillDayKey: '2026-09-14', boostPct: 80 }
     : { available: false, usedThisWeek: true, refillDayKey: '2026-09-14', boostPct: 80 };
+
+  const toggleDrawer = useCallback((name) => {
+    setActiveDrawer((prev) => (prev === name ? null : name));
+  }, []);
+
+  const sandboxDrawerOverlay = activeDrawer === 'brief' ? (
+    <ToolboxBriefDrawer
+      forecast={sandboxForecast}
+      bounties={sandboxBounties}
+      claimedBounties={[]}
+      superRage={previewRage}
+      practice={false}
+      onClose={() => setActiveDrawer(null)}
+    />
+  ) : activeDrawer === 'shop' ? (
+    <ToolboxShopDrawer
+      skins={TOOLBOX_SKINS}
+      trails={TOOLBOX_TRAILS}
+      cosmetics={sandboxCosmetics}
+      practice
+      onAction={(_, cat, id) => {
+        setSandboxCosmetics((prev) => (
+          cat === 'skin' ? { ...prev, equippedSkin: id } : { ...prev, equippedTrail: id }
+        ));
+      }}
+      onClose={() => setActiveDrawer(null)}
+    />
+  ) : null;
 
   const sandboxMarkers = useCallback(() => {
     const pr = readToolboxBest();
@@ -5743,7 +6683,7 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
     });
   }, []);
 
-  const claimFlightCoin = useCallback(async ({ slot, amount, dayKey }) => {
+  const claimFlightCoin = useCallback(async ({ slot, amount, dayKey, source }) => {
     try {
       const response = await fetch('/api/claimToolboxKickFlightCoin', {
         method: 'POST',
@@ -5753,6 +6693,7 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
           slot,
           amount: amount || FLIGHT_COIN_AMOUNT,
           dayKey: dayKey || todayKey,
+          source: source || 'flight_coin',
         }),
       });
       await readJsonResponse(response);
@@ -5918,10 +6859,30 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
         One competitive round per London day. Furthest distance wins. Leaderboard resets each weekday.
       </p>
 
-      <EnergyDrinkBanner practice={false} superRage={previewRage} />
-
       {!mode ? (
-        <ModeSelect competitive onPick={setMode} halloween={halloweenMode} christmas={christmasMode} />
+        <ToolboxWindowFrame
+          topBar={(
+            <ToolboxTopBar
+              forecast={sandboxForecast}
+              bounties={sandboxBounties}
+              claimedBounties={[]}
+              activeDrawer={activeDrawer}
+              onToggleDrawer={toggleDrawer}
+              practice
+            />
+          )}
+        >
+          {sandboxDrawerOverlay}
+          <ToolboxModeStage
+            competitive
+            onPick={setMode}
+            title={christmasMode ? '🎄 Miracle on Lion Way' : halloweenMode ? '🎃 Nightmare on Lion Way' : "Little Dick's Toolbox"}
+            forecast={sandboxForecast}
+            bounties={sandboxBounties}
+            claimedBounties={[]}
+            onOpenBrief={() => setActiveDrawer('brief')}
+          />
+        </ToolboxWindowFrame>
       ) : (
         <ToolboxKickGame
           key={`${mode}-${drinkPreview}-${themeMode}-v2`}
@@ -5933,9 +6894,22 @@ export function ToolboxKickSandbox({ defaultHalloween = false, defaultChristmas 
           christmas={christmasMode}
           dayKey={todayKey}
           recordMarkers={sandboxMarkers()}
+          personalBestM={readToolboxBest() || 1800}
+          worldRecord={{
+            uid: 'sandbox-wr',
+            fullName: 'Wall of fame #1',
+            distanceM: Math.max((Math.max(readToolboxBest(), Math.floor(readToolboxBest() * 1.08) || 2500)) + 1800, 12000),
+          }}
           onFlightCoin={claimFlightCoin}
+          yardForecast={sandboxForecast}
+          bounties={sandboxBounties}
+          cosmetics={sandboxCosmetics}
           superRageAvailable={drinkPreview === 'ready'}
           onChangeMode={() => setMode(null)}
+          activeDrawer={activeDrawer}
+          onToggleDrawer={toggleDrawer}
+          drawerOverlay={sandboxDrawerOverlay}
+          practice
         />
       )}
     </div>
@@ -5960,13 +6934,31 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
   const [game, setGame] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   const [allTimeRecord, setAllTimeRecord] = useState(null);
+  const [serverPersonalBestM, setServerPersonalBestM] = useState(0);
   const [allTimeTop10, setAllTimeTop10] = useState([]);
   const [superRage, setSuperRage] = useState(null);
   const [walletBalance, setWalletBalance] = useState(null);
+  const [yardForecast, setYardForecast] = useState(() => getDailyYardForecast(todayKey));
+  const [bounties, setBounties] = useState(() => getDailyBounties(todayKey));
+  const [claimedBounties, setClaimedBounties] = useState([]);
+  const [cosmetics, setCosmetics] = useState({
+    ownedSkins: ['classic'],
+    equippedSkin: 'classic',
+    ownedTrails: ['classic'],
+    equippedTrail: 'classic',
+  });
+  const [shopBusy, setShopBusy] = useState(false);
+  const [shopError, setShopError] = useState('');
+  const [practiceTheme, setPracticeTheme] = useState(() => getToolboxDailyTheme(todayKey));
+  const [activeDrawer, setActiveDrawer] = useState(null);
   const [mode, setMode] = useState(null);
   const [introOpen, setIntroOpen] = useState(() => !hasSeenIntro());
   const practice = dayKey !== todayKey;
   const roundLockedRef = useRef(false);
+
+  useEffect(() => {
+    setPracticeTheme(getToolboxDailyTheme(dayKey));
+  }, [dayKey]);
 
   const load = useCallback(async (key) => {
     const params = new URLSearchParams();
@@ -5979,6 +6971,7 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
       setGame(null);
       setLeaderboard([]);
       setAllTimeRecord(null);
+      setServerPersonalBestM(0);
       setAllTimeTop10([]);
       setSuperRage(null);
       setWalletBalance(null);
@@ -5991,13 +6984,26 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
     setGame(payload.game || null);
     setLeaderboard(payload.leaderboard || []);
     setAllTimeRecord(payload.allTimeRecord || null);
+    setServerPersonalBestM(Math.max(0, Math.floor(Number(payload.personalBestM) || 0)));
     setAllTimeTop10(Array.isArray(payload.allTimeTop10) ? payload.allTimeTop10 : []);
     setSuperRage(payload.superRage || null);
+    setYardForecast(payload.yardForecast || getDailyYardForecast(key || todayKey));
+    setBounties(Array.isArray(payload.bounties) ? payload.bounties : getDailyBounties(key || todayKey));
+    setClaimedBounties(Array.isArray(payload.claimedBounties) ? payload.claimedBounties : []);
+    if (payload.cosmetics) setCosmetics(payload.cosmetics);
     if (Number.isFinite(Number(payload.walletBalance))) {
       setWalletBalance(Math.max(0, Math.floor(Number(payload.walletBalance))));
     }
+    const freshBonusReopen = Boolean(
+      payload.game?.bonusReopenReason
+      && (!Array.isArray(payload.game?.attempts) || payload.game.attempts.length === 0),
+    );
     if (payload.game?.status === 'won' && payload.game?.roundComplete !== false) {
       setMode(payload.game.mode || 'careful');
+      roundLockedRef.current = false;
+    } else if (freshBonusReopen) {
+      // Bonus reopened round: let the player pick their mode cleanly.
+      setMode(null);
       roundLockedRef.current = false;
     } else if (
       payload.game?.status === 'in_progress'
@@ -6034,6 +7040,8 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
               distanceM: pending.distanceM,
               attempts: Array.isArray(pending.attempts) ? pending.attempts : [pending.distanceM],
               energyDrinkUsed: Boolean(pending.energyDrinkUsed),
+              bonusGoGranted: Boolean(pending.bonusGoGranted),
+              highlights: pending.highlights || undefined,
               finalize: Boolean(pending.finalize),
               dayKey: dayKey !== todayKey ? dayKey : undefined,
             }),
@@ -6127,6 +7135,8 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
               distanceM: pending.distanceM,
               attempts: Array.isArray(pending.attempts) ? pending.attempts : [pending.distanceM],
               energyDrinkUsed: Boolean(pending.energyDrinkUsed),
+              bonusGoGranted: Boolean(pending.bonusGoGranted),
+              highlights: pending.highlights || undefined,
               finalize: Boolean(pending.finalize),
               dayKey: dayKey !== todayKey ? dayKey : undefined,
             }),
@@ -6164,6 +7174,8 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
     distanceM,
     attempts,
     energyDrinkUsed = false,
+    bonusGoGranted = false,
+    highlights = null,
     finalize = true,
   }) => {
     if (practice) return;
@@ -6174,6 +7186,8 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
       distanceM,
       attempts: Array.isArray(attempts) ? attempts : [distanceM],
       energyDrinkUsed: Boolean(energyDrinkUsed),
+      bonusGoGranted: Boolean(bonusGoGranted),
+      highlights: highlights || undefined,
       finalize: Boolean(finalize),
     });
     try {
@@ -6188,6 +7202,8 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
           distanceM,
           attempts,
           energyDrinkUsed: Boolean(energyDrinkUsed),
+          bonusGoGranted: Boolean(bonusGoGranted),
+          highlights: highlights || undefined,
           finalize: Boolean(finalize),
           dayKey: dayKey !== todayKey ? dayKey : undefined,
         }),
@@ -6254,10 +7270,10 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
     return payload;
   }, [practice, walletBalance]);
 
-  const claimFlightCoin = useCallback(async ({ slot, amount, dayKey: coinDay }) => {
+  const claimFlightCoin = useCallback(async ({ slot, amount, dayKey: coinDay, source }) => {
     if (practice) return;
     try {
-      await fetch('/api/claimToolboxKickFlightCoin', {
+      const response = await fetch('/api/claimToolboxKickFlightCoin', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -6265,25 +7281,87 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
           slot,
           amount: amount || FLIGHT_COIN_AMOUNT,
           dayKey: coinDay || dayKey,
+          source: source || 'flight_coin',
         }),
       });
+      const payload = (await readJsonResponse(response)) || {};
+      if (Number.isFinite(Number(payload.balance))) {
+        setWalletBalance(Math.max(0, Math.floor(Number(payload.balance))));
+      }
     } catch {
       /* pickup FX still shows; wallet claim is best-effort */
     }
   }, [practice, dayKey]);
 
+  const claimBounty = useCallback(async (bountyId) => {
+    if (practice || !bountyId) return;
+    setClaimedBounties((prev) => (prev.includes(bountyId) ? prev : [...prev, bountyId]));
+    try {
+      const response = await fetch('/api/claimToolboxKickBounty', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bountyId, dayKey }),
+      });
+      const payload = (await readJsonResponse(response)) || {};
+      if (Number.isFinite(Number(payload.balance))) {
+        setWalletBalance(Math.max(0, Math.floor(Number(payload.balance))));
+      }
+    } catch {
+      /* non-fatal */
+    }
+  }, [practice, dayKey]);
+
+  const handleCosmeticAction = useCallback(async (action, category, itemId) => {
+    if (practice) {
+      setCosmetics((prev) => (
+        category === 'skin' ? { ...prev, equippedSkin: itemId } : { ...prev, equippedTrail: itemId }
+      ));
+      return;
+    }
+    setShopBusy(true);
+    setShopError('');
+    try {
+      const response = await fetch('/api/toolboxKickCosmetics', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, category, itemId }),
+      });
+      const payload = (await readJsonResponse(response)) || {};
+      if (!response.ok) throw new Error(payload.error || 'Could not update cosmetic.');
+      if (payload.cosmetics) setCosmetics(payload.cosmetics);
+      if (Number.isFinite(Number(payload.walletBalance))) {
+        setWalletBalance(Math.max(0, Math.floor(Number(payload.walletBalance))));
+      }
+    } catch (err) {
+      setShopError(err.message || 'Could not update cosmetic.');
+    } finally {
+      setShopBusy(false);
+    }
+  }, [practice]);
+
+  const toggleDrawer = useCallback((name) => {
+    setActiveDrawer((prev) => (prev === name ? null : name));
+  }, []);
+
   if (loading) return <p className="text-sm text-slate-400">Loading Little Dicks Toolbox…</p>;
   if (error && !game) return <p className="text-sm text-rose-300">{error}</p>;
 
+  const myTop10Best = (allTimeTop10 || [])
+    .filter((r) => r && r.uid && r.uid === currentUserUid)
+    .reduce((m, r) => Math.max(m, Math.floor(Number(r.distanceM) || 0)), 0);
+  const personalBestM = Math.max(
+    0,
+    readToolboxBest(),
+    serverPersonalBestM,
+    Math.floor(Number(game?.distanceM) || 0),
+    myTop10Best,
+  );
   const v2Markers = (() => {
-    const pr = Math.max(
-      0,
-      readToolboxBest(),
-      Math.floor(Number(game?.distanceM) || 0),
-    );
     const todayBest = leaderboard[0];
     return buildRecordMarkers({
-      personalBestM: pr,
+      personalBestM,
       personalBestLabel: 'Your PR',
       todayBestM: todayBest?.distanceM || 0,
       todayBestName: todayBest?.fullName || '',
@@ -6300,51 +7378,79 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
   const speedNerfed = punished;
   const modeLabel = game?.mode === 'allOrNothing' || mode === 'allOrNothing' ? 'All or nothing' : '3 goes';
   const rageReady = practice || Boolean(superRage?.available);
-  const isChristmasDaily = (dayKey || todayKey) >= TOOLBOX_CHRISTMAS_LIVE_FROM;
-  const isHalloweenDaily = !isChristmasDaily && (dayKey || todayKey) >= TOOLBOX_HALLOWEEN_LIVE_FROM;
+  const dailyTheme = practice ? practiceTheme : getToolboxDailyTheme(dayKey || todayKey);
+  const isChristmasDaily = dailyTheme === 'christmas';
+  const isHalloweenDaily = dailyTheme === 'halloween';
+  const freshBonusReopen = Boolean(
+    !alreadyDone
+    && game?.bonusReopenReason
+    && (!Array.isArray(game?.attempts) || game.attempts.length === 0),
+  );
+
+  const seasonalLabel = isChristmasDaily
+    ? '🎄 Festive'
+    : isHalloweenDaily
+      ? '🎃 Spooky'
+      : practice
+        ? 'Practice'
+        : null;
+
+  const dailyDrawerOverlay = activeDrawer === 'brief' ? (
+    <ToolboxBriefDrawer
+      forecast={yardForecast}
+      bounties={bounties}
+      claimedBounties={claimedBounties}
+      superRage={superRage}
+      practice={practice}
+      onClose={() => setActiveDrawer(null)}
+    />
+  ) : activeDrawer === 'shop' ? (
+    <ToolboxShopDrawer
+      skins={TOOLBOX_SKINS}
+      trails={TOOLBOX_TRAILS}
+      cosmetics={cosmetics}
+      walletBalance={walletBalance}
+      practice={practice}
+      onAction={handleCosmeticAction}
+      busy={shopBusy}
+      error={shopError}
+      onClose={() => setActiveDrawer(null)}
+    />
+  ) : null;
+
+  const stageTitle = isChristmasDaily
+    ? '🎄 Miracle on Lion Way'
+    : isHalloweenDaily
+      ? '🎃 Nightmare on Lion Way'
+      : "Little Dick's Toolbox";
+
+  const sharedTopBar = (
+    <ToolboxTopBar
+      forecast={yardForecast}
+      bounties={bounties}
+      claimedBounties={claimedBounties}
+      walletBalance={walletBalance}
+      activeDrawer={activeDrawer}
+      onToggleDrawer={toggleDrawer}
+      practice={practice}
+      practiceTheme={practiceTheme}
+      onPracticeTheme={setPracticeTheme}
+      seasonalLabel={seasonalLabel}
+    />
+  );
 
   return (
-    <div className="space-y-3 w-full max-w-none">
-      <div className="space-y-3 px-3 sm:px-4">
-      <FunDayPicker
-        dayKey={dayKey}
-        todayKey={todayKey}
-        onChange={setDayKey}
-        allowFuture={Boolean(isAdmin)}
-        gameKey="toolboxkick"
-      />
-
-      {isChristmasDaily ? (
-        <div className="cl-dark-surface rounded-xl border border-emerald-500/50 bg-gradient-to-r from-emerald-950/60 via-[#071822] to-red-950/50 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-emerald-950/30">
-          <span className="text-xs font-semibold text-emerald-200 flex items-center gap-2">
-            <span>🎄 Miracle on Lion Way · Christmas Special Active</span>
-          </span>
-          <span className="text-[11px] uppercase tracking-wider text-amber-300/90 font-mono">Festive event</span>
-        </div>
-      ) : isHalloweenDaily ? (
-        <div className="cl-dark-surface rounded-xl border border-orange-500/50 bg-gradient-to-r from-purple-950/60 via-[#120722] to-orange-950/40 px-4 py-2.5 flex items-center justify-between gap-2 shadow-lg shadow-orange-950/30">
-          <span className="text-xs font-semibold text-orange-200 flex items-center gap-2">
-            <span>🎃 Nightmare on Lion Way · Halloween Special Active</span>
-          </span>
-          <span className="text-[11px] uppercase tracking-wider text-orange-300/80 font-mono">Spooky event</span>
-        </div>
-      ) : null}
-
-      {practice ? (
-        <GameUiPanel title="Practice day" header="yellow" dark bodyClassName="!py-2">
-          <p className="gui-font-narrow text-xs text-amber-100/90">
-            Scores won&apos;t count on the leaderboard.
-          </p>
-        </GameUiPanel>
-      ) : (
-        <p className="gui-font-narrow text-sm text-slate-400">
-          One competitive round per London day. Furthest distance wins. Leaderboard resets each weekday.
-        </p>
-      )}
-
-      <EnergyDrinkBanner practice={practice} superRage={superRage} alreadyDone={alreadyDone} />
-
-      {error ? <p className="gui-font-narrow text-sm text-rose-300">{error}</p> : null}
+    <div className="space-y-3 w-full max-w-none pb-2">
+      <div className="px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2">
+        <FunDayPicker
+          dayKey={dayKey}
+          todayKey={todayKey}
+          onChange={setDayKey}
+          allowFuture={Boolean(isAdmin)}
+          gameKey="toolboxkick"
+        />
+        {error ? <p className="text-xs text-rose-300">{error}</p> : null}
+      </div>
 
       <IntroBubble
         open={introOpen}
@@ -6353,76 +7459,46 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
         christmas={isChristmasDaily}
       />
 
-      {!alreadyDone && punished ? (
-        <GameUiPanel title="Punishment active" header="red" dark bodyClassName="!py-2">
-          <p className="gui-font-narrow text-xs text-slate-300">
-            10% toolbox power. Coaches on kick. HA-HA on landing, then Little Dick boots it Mach 2
-            backwards. Each attempt is logged to today&apos;s board as you go.
-          </p>
-        </GameUiPanel>
-      ) : null}
-
-      {!alreadyDone && runCount > 1 && !punished ? (
-        <GameUiPanel title={`Run ${runCount} today`} header="grey" dark bodyClassName="!py-2">
-          <p className="gui-font-narrow text-xs text-slate-300">
-            Reload/restart detected earlier. Your best distance still counts — no speed penalty.
-          </p>
-        </GameUiPanel>
-      ) : null}
-
-      {alreadyDone && forfeited ? (
-        <GameUiPanel title="Forfeit · quit/reload · 0 m" header="red" dark bodyClassName="!py-2">
-          <p className="gui-font-narrow text-xs text-slate-300">
-            Today&apos;s go was forfeited.
-          </p>
-        </GameUiPanel>
-      ) : null}
-
-      {alreadyDone && !forfeited ? (
-        <GameUiPanel
-          title={
-            isChristmasDaily
-              ? "Today's kick logged 🎄 Miracle on Lion Way"
-              : isHalloweenDaily
-                ? "Today's kick logged 🎃 Nightmare on Lion Way"
-                : "Today's kick logged"
-          }
-          header={isChristmasDaily ? "green" : isHalloweenDaily ? "yellow" : "green"}
-          dark
-          bodyClassName="!py-2"
-        >
-          <p className="gui-font-narrow text-sm text-emerald-100 font-medium">
-            {formatDistance(game.distanceM)}
-            {punished ? ' · punished (10% speed)' : ''}
-            {investigate ? ' · investigate (4+ runs)' : ''}
-            {submitting ? ' · Saving…' : ''}
-          </p>
-          <p className="gui-font-narrow text-xs text-slate-400 mt-1">
-            Mode: {modeLabel}
-            {game.energyDrinkUsed ? ' · energy drink' : ''}
-            {runCount > 1 ? ` · ${runCount} runs` : ''}
-            {Array.isArray(game.attempts) && game.attempts.length > 1
-              ? ` · attempts ${game.attempts.map((n) => formatDistance(n)).join(', ')}`
-              : ''}
-          </p>
-        </GameUiPanel>
-      ) : null}
-
-      {!alreadyDone && !mode ? (
-        <ModeSelect
-          competitive={!practice}
-          onPick={startRound}
-          busy={starting}
-          halloween={isHalloweenDaily}
-          christmas={isChristmasDaily}
-        />
-      ) : null}
-      </div>
-
-      {!alreadyDone && mode ? (
-        <div className="w-full">
+      {alreadyDone ? (
+        <ToolboxWindowFrame topBar={sharedTopBar}>
+          {dailyDrawerOverlay}
+          <ToolboxScorecardStage
+            game={game}
+            modeLabel={modeLabel}
+            distanceLabel={formatDistance(game?.distanceM || 0)}
+            forfeited={forfeited}
+            punished={punished}
+            investigate={investigate}
+            submitting={submitting}
+            formatDistance={formatDistance}
+            formatSpeed={(mph) => formatSpeedReadout(mph).label}
+            formatAltitude={(alt) => formatAltitudeReadout(alt).label}
+            badges={badgesFromHighlights(game?.highlights)}
+            onOpenShop={() => setActiveDrawer('shop')}
+            onOpenBrief={() => setActiveDrawer('brief')}
+          />
+        </ToolboxWindowFrame>
+      ) : !mode ? (
+        <ToolboxWindowFrame topBar={sharedTopBar}>
+          {dailyDrawerOverlay}
+          <ToolboxModeStage
+            title={stageTitle}
+            competitive={!practice}
+            busy={starting}
+            onPick={startRound}
+            freshBonusReopen={freshBonusReopen}
+            bonusBestLabel={formatDistance(game?.distanceM || 0)}
+            punished={punished}
+            runCount={runCount}
+            forecast={yardForecast}
+            bounties={bounties}
+            claimedBounties={claimedBounties}
+            onOpenBrief={() => setActiveDrawer('brief')}
+          />
+        </ToolboxWindowFrame>
+      ) : (
         <ToolboxKickGame
-          key={`${dayKey}-${mode}-${speedNerfed ? 'nerf' : 'clean'}-${punished ? 'pun' : 'free'}-${isChristmasDaily ? 'festive' : isHalloweenDaily ? 'spooky' : 'classic'}-${runCount}`}
+          key={`${dayKey}-${mode}-${speedNerfed ? 'nerf' : 'clean'}-${punished ? 'pun' : 'free'}-${isChristmasDaily ? 'festive' : isHalloweenDaily ? 'spooky' : 'biomes'}-${runCount}`}
           mode={mode}
           competitive={!practice}
           halloween={isHalloweenDaily}
@@ -6439,75 +7515,109 @@ export function ToolboxKickDailyPanel({ currentUserUid = null, onAchievements = 
           dayKey={dayKey}
           recordMarkers={v2Markers}
           onFlightCoin={practice ? null : claimFlightCoin}
+          yardForecast={yardForecast}
+          bounties={bounties}
+          claimedBounties={claimedBounties}
+          onClaimBounty={practice ? null : claimBounty}
+          leaderboard={leaderboard}
+          personalBestM={personalBestM}
+          worldRecord={allTimeRecord}
+          currentUserUid={currentUserUid}
+          cosmetics={cosmetics}
+          activeDrawer={activeDrawer}
+          onToggleDrawer={toggleDrawer}
+          drawerOverlay={dailyDrawerOverlay}
+          practice={practice}
+          practiceTheme={practiceTheme}
+          onPracticeTheme={setPracticeTheme}
+          seasonalLabel={seasonalLabel}
+          runNotice={
+            freshBonusReopen
+              ? 'Bonus round'
+              : punished
+                ? 'Punished (10%)'
+                : (runCount > 1 ? `Run ${runCount}` : '')
+          }
         />
-        </div>
-      ) : null}
+      )}
 
-      <div className="toolbox-gui space-y-3 px-3 sm:px-4">
-      {!practice && allTimeRecord ? (
-        <GameUiPanel title="All-time record" header="yellow" dark bodyClassName="!py-2">
-          <p className="gui-font-narrow text-sm text-amber-50">
-            <span className="font-semibold">{allTimeRecord.resultLabel || formatDistance(allTimeRecord.distanceM)}</span>
-            {' · '}
-            {allTimeRecord.fullName}
-            {allTimeRecord.uid === currentUserUid ? ' (you)' : ''}
-            {allTimeRecord.dayKey ? ` · ${allTimeRecord.dayKey}` : ''}
-          </p>
-        </GameUiPanel>
-      ) : null}
+      <div className="space-y-3 px-2 sm:px-4">
+        {!practice && allTimeRecord ? (
+          <div className="cl-dark-surface rounded-xl border border-amber-500/35 bg-gradient-to-r from-amber-500/12 via-slate-900/90 to-slate-900/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+              🏆 All-time record
+            </span>
+            <p className="text-amber-50">
+              <span className="font-bold tabular-nums">{allTimeRecord.resultLabel || formatDistance(allTimeRecord.distanceM)}</span>
+              {' · '}
+              {allTimeRecord.fullName}
+              {allTimeRecord.uid === currentUserUid ? ' (you)' : ''}
+              {allTimeRecord.dayKey ? <span className="text-slate-400"> · {allTimeRecord.dayKey}</span> : null}
+            </p>
+          </div>
+        ) : null}
 
-      {!practice && alreadyDone && allTimeTop10.length ? (
-        <GameUiPanel title="Wall of fame · top 10" header="yellow" dark flush>
-          <ol className="toolbox-gui__board divide-y divide-slate-700/80 px-4 py-2">
-            {allTimeTop10.map((row) => (
-              <FunLeaderboardRow
-                key={`${row.uid}-${row.dayKey}-${row.rank}`}
-                row={{
-                  ...row,
-                  rank: row.rank,
-                  medal: row.rank === 1 ? 'gold' : row.rank === 2 ? 'silver' : row.rank === 3 ? 'bronze' : null,
-                }}
-                currentUserUid={currentUserUid}
-                resultText={row.resultLabel || formatDistance(row.distanceM)}
-                metaText={[
-                  row.dayKey || null,
-                  row.mode === 'allOrNothing' ? 'All or nothing' : '3 goes',
-                  row.energyDrinkUsed ? 'energy drink' : null,
-                ].filter(Boolean).join(' · ')}
-              />
-            ))}
-          </ol>
-        </GameUiPanel>
-      ) : null}
+        {!practice && leaderboard.length ? (
+          <div className="cl-dark-surface rounded-2xl border border-slate-700/80 bg-[#0b1220] overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800/90 flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-sky-200">
+                Today&apos;s board
+              </h3>
+              <span className="text-[11px] text-slate-400 tabular-nums">
+                {leaderboard.length} player{leaderboard.length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <ol className="divide-y divide-slate-800/80">
+              {leaderboard.map((row) => (
+                <FunLeaderboardRow
+                  key={row.uid || row.rank}
+                  row={row}
+                  currentUserUid={currentUserUid}
+                  resultText={row.resultLabel || formatDistance(row.distanceM)}
+                  badges={badgesFromHighlights(row.highlights)}
+                  metaText={[
+                    row.forfeited ? 'quit/reload' : null,
+                    row.investigate ? `investigate · ${row.runCount || 0} runs` : null,
+                    row.punished ? 'punished' : null,
+                    row.mode === 'allOrNothing' ? 'All or nothing' : '3 goes',
+                    row.energyDrinkUsed ? 'energy drink' : null,
+                  ].filter(Boolean).join(' · ')}
+                />
+              ))}
+            </ol>
+          </div>
+        ) : !practice && alreadyDone ? (
+          <p className="text-sm text-slate-500 text-center py-4">You&apos;re on the board — waiting for more kicks.</p>
+        ) : null}
 
-      {!practice && leaderboard.length ? (
-        <GameUiPanel
-          title={`Today's board · ${leaderboard.length} player${leaderboard.length === 1 ? '' : 's'}`}
-          header="blue"
-          dark
-          flush
-        >
-          <ol className="toolbox-gui__board divide-y divide-slate-700/80 px-4 py-2 space-y-0">
-            {leaderboard.map((row) => (
-              <FunLeaderboardRow
-                key={row.uid || row.rank}
-                row={row}
-                currentUserUid={currentUserUid}
-                resultText={row.resultLabel || formatDistance(row.distanceM)}
-                metaText={[
-                  row.forfeited ? 'quit/reload' : null,
-                  row.investigate ? `investigate · ${row.runCount || 0} runs` : null,
-                  row.punished ? 'punished' : null,
-                  row.mode === 'allOrNothing' ? 'All or nothing' : '3 goes',
-                  row.energyDrinkUsed ? 'energy drink' : null,
-                ].filter(Boolean).join(' · ')}
-              />
-            ))}
-          </ol>
-        </GameUiPanel>
-      ) : !practice && alreadyDone ? (
-        <p className="gui-font-narrow text-sm text-slate-500 text-center py-4">You&apos;re on the board — waiting for more kicks.</p>
-      ) : null}
+        {!practice && alreadyDone && allTimeTop10.length ? (
+          <div className="cl-dark-surface rounded-2xl border border-amber-500/30 bg-[#0b1220] overflow-hidden">
+            <div className="px-4 py-2.5 bg-slate-950/90 border-b border-slate-800/90 flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                Wall of fame · top 10
+              </h3>
+            </div>
+            <ol className="divide-y divide-slate-800/80">
+              {allTimeTop10.map((row) => (
+                <FunLeaderboardRow
+                  key={`${row.uid}-${row.dayKey}-${row.rank}`}
+                  row={{
+                    ...row,
+                    rank: row.rank,
+                    medal: row.rank === 1 ? 'gold' : row.rank === 2 ? 'silver' : row.rank === 3 ? 'bronze' : null,
+                  }}
+                  currentUserUid={currentUserUid}
+                  resultText={row.resultLabel || formatDistance(row.distanceM)}
+                  metaText={[
+                    row.dayKey || null,
+                    row.mode === 'allOrNothing' ? 'All or nothing' : '3 goes',
+                    row.energyDrinkUsed ? 'energy drink' : null,
+                  ].filter(Boolean).join(' · ')}
+                />
+              ))}
+            </ol>
+          </div>
+        ) : null}
       </div>
     </div>
   );

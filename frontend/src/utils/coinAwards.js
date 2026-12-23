@@ -25,6 +25,10 @@ export const COIN_REASON_LABELS = {
   coach_depot_upgrade: 'Coach Depot upgrade',
   coach_depot_admin_grant: 'Coach Depot test grant',
   toolbox_flight_coin: 'Toolbox flight coin',
+  toolbox_socket_10mm: 'Lost 10mm socket found',
+  toolbox_speed_cam: 'Speed camera bonus',
+  toolbox_bounty: 'Toolbox daily bounty',
+  toolbox_cosmetic: 'Toolbox cosmetic unlocked',
   admin_grant: 'Admin grant',
 };
 

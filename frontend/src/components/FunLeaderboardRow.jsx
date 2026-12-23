@@ -77,6 +77,7 @@ export default function FunLeaderboardRow({
   currentUserUid,
   resultText,
   metaText = '',
+  badges = [],
 }) {
   if (!row || typeof row !== 'object') return null;
   const isMe = row.uid === currentUserUid;
@@ -99,6 +100,19 @@ export default function FunLeaderboardRow({
             </span>
             <FunRankLabel row={row} />
             <RecordBadges row={row} />
+            {Array.isArray(badges) && badges.length ? (
+              <span className="inline-flex items-center gap-1 flex-wrap">
+                {badges.map((b, idx) => (
+                  <span
+                    key={`${b.label}-${idx}`}
+                    title={b.title || b.label}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wide border ${b.className || 'bg-slate-700/50 text-slate-200 border-slate-500/40'}`}
+                  >
+                    {b.icon ? `${b.icon} ` : ''}{b.label}
+                  </span>
+                ))}
+              </span>
+            ) : null}
           </div>
           {gif ? (
             <img

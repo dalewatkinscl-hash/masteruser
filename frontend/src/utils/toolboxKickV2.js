@@ -5,29 +5,29 @@
 
 export const TOOLBOX_V2_FEATURE_LIST = [
   {
-    id: 'wind',
-    title: 'Fair daily wind',
-    blurb: 'Attempt 1 calm · attempt 2 the same seeded wind for everyone · attempt 3 a shared storm with shifting gusts. Windsock shows speed & direction.',
+    id: 'biomes',
+    title: 'World Biomes',
+    blurb: 'Crossfade from the UK Countryside across the English Channel, Europe, Sahara & Africa, Antarctica, Orbit, and Deep Space as you fly.',
   },
   {
-    id: 'combo',
-    title: 'Airborne bounce combos',
-    blurb: 'Chain 3+ prop hits without touching the ground for a combo multiplier boost.',
+    id: 'fair',
+    title: 'Fair uniform attempts',
+    blurb: 'All 3 goes share the exact same seeded course and steady daily wind — no punishing storm on go 3.',
   },
   {
-    id: 'flags',
-    title: 'Record flags',
-    blurb: 'Pass flags marking your PR, today’s best kick, and the all-time world record.',
+    id: 'forecast',
+    title: 'Daily yard forecast & bounties',
+    blurb: 'A fresh shared modifier every weekday plus 2 bite-sized side bounties for bonus portal coins.',
   },
   {
-    id: 'coins',
-    title: 'Flight coin pickups',
-    blurb: 'Grab mid-air coins every 15–20 km — they drop straight into your portal coin wallet.',
+    id: 'props',
+    title: 'New workplace props',
+    blurb: 'Chase the lost 10mm socket, hit MOT Workshop Ramps, blast through Coach Jet Washes, and trip Speed Camera vans.',
   },
   {
-    id: 'qte',
-    title: 'Little Dick QTE',
-    blurb: 'When he catches the toolbox, tap in time to stop the kickback and get a forward boost instead.',
+    id: 'cosmetics',
+    title: 'Skins, trails & scorecards',
+    blurb: 'Unlock cosmetic toolbox skins & flight trails with coins, race a live rival ticker, and show off run badges.',
   },
 ];
 
@@ -45,7 +45,7 @@ export function daySeed(dayKey, salt = '') {
   return h >>> 0;
 }
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -54,10 +54,8 @@ function mulberry32(seed) {
 }
 
 /**
- * Fair daily wind profile for a given attempt.
- * 1 = calm, 2 = steady (same for all players), 3 = storm.
- * Dev sandbox run 4 = calm QTE practice lane.
- * All-or-nothing (1 attempt) stays calm.
+ * Uniform fair daily wind profile for all competitive attempts (1, 2, 3, All or Nothing).
+ * Attempt 4+ (dev sandbox QTE practice) stays calm so you can focus on the tap.
  *
  * Angle: 0° = tailwind (+x downrange), 90° = lift, 180° = headwind (pushes back).
  */
@@ -68,77 +66,57 @@ function windDirLabel(angleDeg) {
   return 'crosswind';
 }
 
-export function windProfileForAttempt({ dayKey, attempt = 1, maxAttempts = 3 }) {
+export function windProfileForAttempt({
+  dayKey,
+  attempt = 1,
+  maxAttempts = 3,
+  forceTailwind = false,
+}) {
   const att = Math.max(1, Math.floor(Number(attempt) || 1));
-  const max = Math.max(1, Math.floor(Number(maxAttempts) || 3));
-  if (max <= 1 || att <= 1) {
+  void maxAttempts;
+  if (att >= 4) {
+    // Attempt 4+ (dev QTE practice): calm skies so you can focus on the tap
     return {
       mode: 'calm',
-      label: 'Calm',
+      label: 'QTE practice',
       angleDeg: 0,
       speed: 0,
-      seed: daySeed(dayKey, 'calm'),
+      seed: daySeed(dayKey, 'qte-practice'),
     };
   }
-  if (att === 2) {
-    const rng = mulberry32(daySeed(dayKey, 'steady-wind'));
-    // Weighted bands so headwind shows up often (~40%), not rarely.
-    const band = rng();
-    let angleDeg;
-    if (band < 0.4) {
-      // Headwind — push back toward the start (140°…200°)
-      angleDeg = 140 + rng() * 60;
-    } else if (band < 0.7) {
-      // Cross / lift (50°…110°)
-      angleDeg = 50 + rng() * 60;
-    } else {
-      // Tailwind (−15°…35°)
-      angleDeg = -15 + rng() * 50;
-    }
-    const dir = windDirLabel(angleDeg);
-    // Headwinds lean a touch stronger so the push-back is obvious
-    const speed = dir === 'headwind'
-      ? 0.75 + rng() * 0.95
-      : 0.55 + rng() * 0.85;
+  const rng = mulberry32(daySeed(dayKey, 'daily-wind'));
+  if (forceTailwind) {
+    const angleDeg = -10 + rng() * 30;
+    const speed = 0.75 + rng() * 0.5;
     return {
       mode: 'steady',
-      label: `Steady ${dir}`,
+      label: 'Steady tailwind',
       angleDeg,
       speed,
-      seed: daySeed(dayKey, 'steady-wind'),
+      seed: daySeed(dayKey, 'daily-wind'),
     };
   }
-  if (att === 3) {
-    const rng = mulberry32(daySeed(dayKey, 'storm-wind'));
-    const band = rng();
-    // Storm base also favours headwind / wild angles so gusts often shove you back
-    let angleDeg;
-    if (band < 0.45) {
-      angleDeg = 150 + rng() * 50; // headwind core
-    } else if (band < 0.75) {
-      angleDeg = 70 + rng() * 80; // messy cross → head
-    } else {
-      angleDeg = -20 + rng() * 50; // occasional howling tail
-    }
-    return {
-      mode: 'storm',
-      label: `Storm ${windDirLabel(angleDeg)}`,
-      angleDeg,
-      speed: 1.0 + rng() * 0.85,
-      seed: daySeed(dayKey, 'storm-wind'),
-      // Wider swirl so gusts swing into headwind even on a tailwind base day
-      swirl: 0.032 + rng() * 0.014,
-      swirlAmp: 70 + rng() * 35,
-      pulse: 0.018 + rng() * 0.01,
-    };
+  // Balanced daily wind: 25% mild headwind, 35% cross/lift, 40% tailwind — identical across all 3 goes.
+  const band = rng();
+  let angleDeg;
+  let speed;
+  if (band < 0.25) {
+    angleDeg = 145 + rng() * 50; // mild headwind
+    speed = 0.35 + rng() * 0.3;
+  } else if (band < 0.6) {
+    angleDeg = 45 + rng() * 65; // cross / lift
+    speed = 0.4 + rng() * 0.45;
+  } else {
+    angleDeg = -15 + rng() * 50; // tailwind
+    speed = 0.5 + rng() * 0.55;
   }
-  // Attempt 4+ (dev QTE practice): calm skies so you can focus on the tap
+  const dir = windDirLabel(angleDeg);
   return {
-    mode: 'calm',
-    label: 'QTE practice',
-    angleDeg: 0,
-    speed: 0,
-    seed: daySeed(dayKey, 'qte-practice'),
+    mode: 'steady',
+    label: `Steady ${dir}`,
+    angleDeg,
+    speed,
+    seed: daySeed(dayKey, 'daily-wind'),
   };
 }
 

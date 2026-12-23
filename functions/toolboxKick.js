@@ -69,6 +69,7 @@ function serializeToolboxKickGame(data = {}) {
     caughtCheating: Boolean(data.caughtCheating),
     punished: Boolean(data.punished),
     roundComplete,
+    bonusGoGranted: Boolean(data.bonusGoGranted),
     runCount,
     reloadCount: Math.max(0, Math.floor(Number(data.reloadCount) || 0)),
     extraRuns: Math.max(0, runCount - 1),
@@ -76,6 +77,8 @@ function serializeToolboxKickGame(data = {}) {
     investigate: runCount > 25,
     forfeited: Boolean(data.forfeited),
     forfeitReason: data.forfeitReason || null,
+    bonusReopenReason: data.bonusReopenReason || null,
+    highlights: data.highlights ? sanitizeToolboxHighlights(data.highlights) : null,
     startedAt: data.startedAt?.toDate?.()?.toISOString?.() || data.startedAt || null,
     completedAt: data.completedAt?.toDate?.()?.toISOString?.() || data.completedAt || null,
   };
@@ -326,10 +329,139 @@ function getSuperRageStatus(docData = {}, dayKey = getLondonDayKey()) {
   };
 }
 
+const TOOLBOX_COSMETICS_COLLECTION = 'toolbox_kick_cosmetics';
+
+function daySeed(dayKey, salt = '') {
+  const str = `${String(dayKey || '1970-01-01')}|${salt}`;
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+}
+
+const YARD_FORECASTS = [
+  { id: 'tea_break', label: 'Tea Break Rush', icon: '☕', blurb: '2× Smoking Driver spawns across the yard', smokerRateMult: 2.0 },
+  { id: 'bouncy_bins', label: 'Bouncy Bin Day', icon: '🗑️', blurb: 'Rubbish sacks bounce +25% higher and spawn more often', sackBounceMult: 1.25, sackRateMult: 1.35 },
+  { id: 'mot_day', label: 'MOT Inspection Day', icon: '🔧', blurb: '2× Workshop Ramps and Coach Jet Washes', rampRateMult: 2.2, washRateMult: 1.8 },
+  { id: 'low_gravity', label: 'Low-Gravity Yard', icon: '🪶', blurb: 'Lighter gravity for soaring trajectories', gravityOverride: 0.165 },
+  { id: 'slick_tarmac', label: 'Slick Tarmac', icon: '🧊', blurb: 'Lower ground friction — slides stretch further', groundDragOverride: 0.962, frictionOverride: 0.99 },
+  { id: 'northampton_express', label: 'Northampton Express', icon: '💨', blurb: 'Guaranteed brisk tailwind pushing every kick downrange', forceTailwind: true },
+];
+
+function getDailyYardForecast(dayKey) {
+  const rng = mulberry32(daySeed(dayKey, 'yard-forecast'));
+  const idx = Math.floor(rng() * YARD_FORECASTS.length);
+  return YARD_FORECASTS[idx] || YARD_FORECASTS[0];
+}
+
+const DAILY_BOUNTY_POOL = [
+  { id: 'hit_3_sacks', label: 'Bounce off 3 rubbish sacks in one kick', coins: 15 },
+  { id: 'hit_ramp', label: 'Launch off an MOT Workshop Ramp', coins: 10 },
+  { id: 'hit_wash', label: 'Blast through a Coach Jet Wash', coins: 10 },
+  { id: 'oil_slide', label: 'Get coated in oil and slide 100 m on the ground', coins: 15 },
+  { id: 'air_combo_3', label: 'Chain a 3× Airborne Combo', coins: 15 },
+  { id: 'reach_wootton', label: 'Reach Wootton (5 km) in a single kick', coins: 15 },
+  { id: 'perfect_lock', label: 'Lock 100% Power or a 45° Angle', coins: 10 },
+  { id: 'no_drink_1km', label: 'Clear 1 km without an Energy Drink', coins: 10 },
+];
+
+function getDailyBounties(dayKey) {
+  const rng = mulberry32(daySeed(dayKey, 'daily-bounties'));
+  const pool = [...DAILY_BOUNTY_POOL];
+  const picked = [];
+  while (picked.length < 2 && pool.length > 0) {
+    const idx = Math.floor(rng() * pool.length);
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
+const TOOLBOX_SKINS_CATALOG = {
+  classic: { id: 'classic', name: 'Classic Brass', cost: 0 },
+  ducttape: { id: 'ducttape', name: 'Duct-Taped Box', cost: 50 },
+  chrome: { id: 'chrome', name: 'Chrome Snap-on', cost: 75 },
+  milk_crate: { id: 'milk_crate', name: 'Milk Crate', cost: 100 },
+  gold: { id: 'gold', name: 'Solid Gold', cost: 200 },
+  rocket: { id: 'rocket', name: 'Rocket Box', cost: 250 },
+};
+
+const TOOLBOX_TRAILS_CATALOG = {
+  classic: { id: 'classic', name: 'Classic Motion', cost: 0 },
+  sparks: { id: 'sparks', name: 'Angle Grinder Sparks', cost: 60 },
+  exhaust: { id: 'exhaust', name: 'Diesel Exhaust', cost: 80 },
+  rainbow: { id: 'rainbow', name: 'Rainbow Ribbon', cost: 120 },
+  sockets: { id: 'sockets', name: '10mm Shower', cost: 150 },
+};
+
+const ALLOWED_HIGHLIGHT_BADGES = new Set([
+  'chelle',
+  'macan',
+  'dodgedDick',
+  'snakeEyes',
+  'socket10mm',
+  'perfectLaunch',
+  'doubleSpeed',
+  'speedCam',
+]);
+
+function sanitizeToolboxHighlights(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const peakMph = Math.max(0, Math.min(100000, Math.round(Number(raw.peakMph) || 0)));
+  const peakAltM = Math.max(0, Math.min(1000000000, Math.round(Number(raw.peakAltM) || 0)));
+  const maxCombo = Math.max(0, Math.min(999, Math.floor(Number(raw.maxCombo) || 0)));
+  const landmark = String(raw.landmark || '').trim().slice(0, 48);
+  const rawBadges = Array.isArray(raw.badges) ? raw.badges : [];
+  const badges = [...new Set(
+    rawBadges.map((b) => String(b || '').trim()).filter((b) => ALLOWED_HIGHLIGHT_BADGES.has(b)),
+  )].slice(0, 8);
+  const maxFlashMph = Math.max(0, Math.min(100000, Math.round(Number(raw.maxFlashMph) || 0)));
+  const flashLocation = String(raw.flashLocation || '').trim().slice(0, 48);
+  const rawTicketReward = String(raw.speedTicketReward || '').trim();
+  const speedTicketReward = (rawTicketReward === 'bonus_go' || rawTicketReward === 'coins')
+    ? rawTicketReward
+    : '';
+  return {
+    peakMph,
+    peakAltM,
+    maxCombo,
+    landmark,
+    badges,
+    ...(maxFlashMph > 0 ? { maxFlashMph } : {}),
+    ...(flashLocation ? { flashLocation } : {}),
+    ...(speedTicketReward ? { speedTicketReward } : {}),
+  };
+}
+
+function normalizeToolboxCosmetics(raw = {}) {
+  const rawSkins = Array.isArray(raw.ownedSkins) ? raw.ownedSkins : [];
+  const ownedSkins = [...new Set(['classic', ...rawSkins.filter((id) => Boolean(TOOLBOX_SKINS_CATALOG[id]))])];
+  const equippedSkin = ownedSkins.includes(raw.equippedSkin) ? raw.equippedSkin : 'classic';
+  const rawTrails = Array.isArray(raw.ownedTrails) ? raw.ownedTrails : [];
+  const ownedTrails = [...new Set(['classic', ...rawTrails.filter((id) => Boolean(TOOLBOX_TRAILS_CATALOG[id]))])];
+  const equippedTrail = ownedTrails.includes(raw.equippedTrail) ? raw.equippedTrail : 'classic';
+  return {
+    ownedSkins,
+    equippedSkin,
+    ownedTrails,
+    equippedTrail,
+  };
+}
+
 module.exports = {
   TOOLBOX_KICK_LIVE_FROM,
   SUPER_RAGE_BOOST_PCT,
   SUPER_RAGE_COLLECTION,
+  TOOLBOX_COSMETICS_COLLECTION,
   TOOLBOX_KICK_FORFEIT_DISTANCE_M,
   getLondonDayKey,
   addDaysToDayKey,
@@ -350,4 +482,15 @@ module.exports = {
   buildToolboxKickForfeitPayload,
   clampDistance,
   getSuperRageStatus,
+  daySeed,
+  mulberry32,
+  YARD_FORECASTS,
+  getDailyYardForecast,
+  DAILY_BOUNTY_POOL,
+  getDailyBounties,
+  TOOLBOX_SKINS_CATALOG,
+  TOOLBOX_TRAILS_CATALOG,
+  ALLOWED_HIGHLIGHT_BADGES,
+  sanitizeToolboxHighlights,
+  normalizeToolboxCosmetics,
 };

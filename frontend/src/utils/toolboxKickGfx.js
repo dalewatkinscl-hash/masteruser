@@ -4,8 +4,8 @@
  */
 
 const ASSET_BASE = '/toolbox-kick/assets';
-/** Bump when replacing public sprites so browsers skip stale PNG cache. */
-const ASSET_VER = 'chelle-d-v1';
+/** Bump when replacing public sprites/SFX so browsers skip stale cache. */
+const ASSET_VER = 'sfx-cc0-v2';
 
 const GFX_FILES = {
   bgSky: 'gfx/bg_sky.png',
@@ -38,25 +38,39 @@ const GFX_FILES = {
 };
 
 const SFX_FILES = {
-  kick: 'sfx/kick.ogg',
-  bounce: 'sfx/bounce.ogg',
-  boost: 'sfx/boost.ogg',
-  bump: 'sfx/bump.ogg',
-  coach: 'sfx/coach.ogg',
-  grass: 'sfx/grass.ogg',
-  land: 'sfx/land.ogg',
-  lock: 'sfx/lock.ogg',
-  perfect: 'sfx/perfect.ogg',
-  qte: 'sfx/qte.ogg',
-  qteOk: 'sfx/qte_ok.ogg',
-  qteFail: 'sfx/qte_fail.ogg',
-  rare: 'sfx/rare.ogg',
-  select: 'sfx/select.ogg',
-  coin: 'sfx/coin.ogg',
-  jingleHit: 'sfx/jingle_hit.ogg',
-  jingleWin: 'sfx/jingle_win.ogg',
-  metalHeavy: 'sfx/metal_heavy.ogg',
-  ui: 'sfx/ui.ogg',
+  kick: 'sfx/kick.mp3',
+  bounce: 'sfx/bounce.mp3',
+  boost: 'sfx/boost.mp3',
+  bump: 'sfx/bump.mp3',
+  coach: 'sfx/coach.mp3',
+  grass: 'sfx/grass.mp3',
+  land: 'sfx/land.mp3',
+  lock: 'sfx/lock.mp3',
+  perfect: 'sfx/perfect.mp3',
+  qte: 'sfx/qte.mp3',
+  qteOk: 'sfx/qte_ok.mp3',
+  qteFail: 'sfx/qte_fail.mp3',
+  rare: 'sfx/rare.mp3',
+  select: 'sfx/select.mp3',
+  coin: 'sfx/coin.mp3',
+  jingleHit: 'sfx/jingle_hit.mp3',
+  jingleWin: 'sfx/jingle_win.mp3',
+  metalHeavy: 'sfx/metal_heavy.mp3',
+  ui: 'sfx/ui.mp3',
+  sack: 'sfx/sack.mp3',
+  bird: 'sfx/bird.mp3',
+  balloon: 'sfx/balloon.mp3',
+  cone: 'sfx/cone.mp3',
+  drum: 'sfx/drum.mp3',
+  oil: 'sfx/oil.mp3',
+  wash: 'sfx/wash.mp3',
+  ramp: 'sfx/ramp.mp3',
+  speedCam: 'sfx/speed_cam.mp3',
+  socket10mm: 'sfx/socket_10mm.mp3',
+  smoker: 'sfx/smoker.mp3',
+  macan: 'sfx/macan.mp3',
+  chelle: 'sfx/chelle.mp3',
+  dice: 'sfx/dice.mp3',
 };
 
 function loadImage(src) {
@@ -69,7 +83,7 @@ function loadImage(src) {
   });
 }
 
-function loadAudio(src) {
+function loadAudioElement(src) {
   return new Promise((resolve) => {
     const a = new Audio();
     a.preload = 'auto';
@@ -78,17 +92,19 @@ function loadAudio(src) {
     a.addEventListener('error', () => resolve(null), { once: true });
     a.src = src;
     a.load();
-    // Safari sometimes never fires canplaythrough for short oggs
     window.setTimeout(() => resolve(a), 2500);
   });
 }
 
 export function createToolboxKickGfx() {
   const images = {};
-  const buffers = {};
+  const audioBuffers = {};
+  const rawAudioBytes = {};
+  const fallbackAudio = {};
+  let audioCtx = null;
   let ready = false;
   let muted = false;
-  let volume = 0.55;
+  let volume = 0.62;
   let unlocked = false;
   const particles = [];
   let shake = 0;
@@ -96,40 +112,112 @@ export function createToolboxKickGfx() {
   let shakeY = 0;
   let speedLines = 0;
 
+  function ensureAudioCtx() {
+    if (typeof window === 'undefined') return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) {
+      try {
+        audioCtx = new Ctx();
+      } catch {
+        audioCtx = null;
+      }
+    }
+    return audioCtx;
+  }
+
+  async function loadWebAudioBuffer(key, url) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const bytes = await res.arrayBuffer();
+      const ctx = ensureAudioCtx();
+      if (!ctx) {
+        rawAudioBytes[key] = bytes;
+        return null;
+      }
+      const decoded = await ctx.decodeAudioData(bytes.slice(0));
+      audioBuffers[key] = decoded;
+      return decoded;
+    } catch {
+      const el = await loadAudioElement(url);
+      if (el) fallbackAudio[key] = el;
+      return null;
+    }
+  }
+
+  function decodePendingBytes() {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    Object.entries(rawAudioBytes).forEach(([key, bytes]) => {
+      if (!bytes || audioBuffers[key]) return;
+      delete rawAudioBytes[key];
+      ctx.decodeAudioData(bytes.slice(0))
+        .then((decoded) => { audioBuffers[key] = decoded; })
+        .catch(() => {});
+    });
+  }
+
   async function preload() {
     const imgEntries = Object.entries(GFX_FILES);
     const sfxEntries = Object.entries(SFX_FILES);
+    const hasWebAudio = typeof window !== 'undefined' && Boolean(window.AudioContext || window.webkitAudioContext);
     const imgs = await Promise.all(
       imgEntries.map(([, file]) => loadImage(`${ASSET_BASE}/${file}?v=${ASSET_VER}`)),
     );
     imgEntries.forEach(([key], i) => {
       images[key] = imgs[i];
     });
-    const auds = await Promise.all(
-      sfxEntries.map(([, file]) => loadAudio(`${ASSET_BASE}/${file}?v=${ASSET_VER}`)),
-    );
-    sfxEntries.forEach(([key], i) => {
-      buffers[key] = auds[i];
-    });
+    if (hasWebAudio) {
+      await Promise.all(
+        sfxEntries.map(([key, file]) => loadWebAudioBuffer(key, `${ASSET_BASE}/${file}?v=${ASSET_VER}`)),
+      );
+    } else {
+      const auds = await Promise.all(
+        sfxEntries.map(([, file]) => loadAudioElement(`${ASSET_BASE}/${file}?v=${ASSET_VER}`)),
+      );
+      sfxEntries.forEach(([key], i) => {
+        fallbackAudio[key] = auds[i];
+      });
+    }
     ready = Object.values(images).some(Boolean);
     return ready;
   }
 
   function unlock() {
+    const ctx = ensureAudioCtx();
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      decodePendingBytes();
+    }
     if (unlocked) return;
     unlocked = true;
-    // Warm one silent play after user gesture
-    try {
-      const a = buffers.select || buffers.lock;
-      if (a) {
-        a.volume = 0.001;
-        a.play().then(() => {
-          a.pause();
-          a.currentTime = 0;
-        }).catch(() => {});
+    // Play a tiny silent buffer on first gesture to satisfy iOS Safari Web Audio unlock
+    if (ctx) {
+      try {
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
+    } else {
+      try {
+        const a = fallbackAudio.select || fallbackAudio.lock;
+        if (a) {
+          a.volume = 0.001;
+          a.play().then(() => {
+            a.pause();
+            a.currentTime = 0;
+          }).catch(() => {});
+        }
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -143,11 +231,32 @@ export function createToolboxKickGfx() {
 
   function play(name, { vol = 1, rate = 1 } = {}) {
     if (muted || !unlocked) return;
-    const src = buffers[name];
-    if (!src) return;
+    const gainLevel = Math.max(0, Math.min(1, volume * vol));
+    const buf = audioBuffers[name];
+    const ctx = ensureAudioCtx();
+    if (buf && ctx) {
+      try {
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        if (rate !== 1 && src.playbackRate) {
+          src.playbackRate.value = Math.max(0.5, Math.min(2.0, rate));
+        }
+        const gain = ctx.createGain();
+        gain.gain.value = gainLevel;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+        return;
+      } catch {
+        /* fall through to HTMLAudio */
+      }
+    }
+    const srcEl = fallbackAudio[name];
+    if (!srcEl) return;
     try {
-      const a = src.cloneNode();
-      a.volume = Math.max(0, Math.min(1, volume * vol));
+      const a = srcEl.cloneNode();
+      a.volume = gainLevel;
       if (rate !== 1 && a.playbackRate !== undefined) a.playbackRate = rate;
       a.play().catch(() => {});
     } catch {

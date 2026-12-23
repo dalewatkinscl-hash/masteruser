@@ -200,7 +200,14 @@ const {
   normalizeMode: normalizeToolboxKickMode,
   getSuperRageStatus,
   SUPER_RAGE_COLLECTION,
+  TOOLBOX_COSMETICS_COLLECTION,
   TOOLBOX_KICK_LIVE_FROM,
+  getDailyYardForecast,
+  getDailyBounties,
+  TOOLBOX_SKINS_CATALOG,
+  TOOLBOX_TRAILS_CATALOG,
+  sanitizeToolboxHighlights,
+  normalizeToolboxCosmetics,
 } = require('./toolboxKick');
 const {
   getLondonDayKey: getWantedDayKey,
@@ -9347,8 +9354,8 @@ exports.getDailyToolboxKick = onRequest(
         return;
       }
 
-      const { leaderboard, allTimeRecord, allTimeTop10 } = practice
-        ? { leaderboard: [], allTimeRecord: null, allTimeTop10: [] }
+      const { leaderboard, allTimeRecord, allTimeTop10, personalBests } = practice
+        ? { leaderboard: [], allTimeRecord: null, allTimeTop10: [], personalBests: new Map() }
         : await buildToolboxKickLeaderboardBundle(dayKey);
       let gameData = {
         dayKey,
@@ -9361,9 +9368,16 @@ exports.getDailyToolboxKick = onRequest(
         const snap = await ref.get();
         if (snap.exists) {
           gameData = snap.data() || gameData;
+          const freshBonusReopen = Boolean(
+            gameData.bonusReopenReason
+            && (!Array.isArray(gameData.attempts) || gameData.attempts.length === 0),
+          );
           // Mid-round reload: log an extra run for investigation — do NOT auto-punish.
-          const midRound = gameData.status === 'in_progress'
-            || (gameData.status === 'won' && gameData.roundComplete === false);
+          // Fresh bonus-reopened rounds should NOT count as reloads.
+          const midRound = !freshBonusReopen && (
+            gameData.status === 'in_progress'
+            || (gameData.status === 'won' && gameData.roundComplete === false)
+          );
           if (midRound) {
             const runPatch = markToolboxKickExtraRun(gameData, {
               FieldValue: admin.firestore.FieldValue,
@@ -9385,6 +9399,18 @@ exports.getDailyToolboxKick = onRequest(
         dayKey,
       );
       const wallet = await getWallet(db, session.profile.uid);
+      const cosmeticsSnap = await db.collection(TOOLBOX_COSMETICS_COLLECTION).doc(session.profile.uid).get();
+      const cosmetics = normalizeToolboxCosmetics(cosmeticsSnap.exists ? cosmeticsSnap.data() || {} : {});
+      const yardForecast = getDailyYardForecast(dayKey);
+      const bounties = getDailyBounties(dayKey);
+      const bountyLedgerSnaps = await Promise.all(
+        bounties.map((b) => db.collection('coin_ledger').doc(
+          sanitizeIdempotencyKey(`toolboxkick:bounty:${dayKey}:${session.profile.uid}:${b.id}`),
+        ).get()),
+      );
+      const claimedBounties = bounties
+        .filter((_, idx) => bountyLedgerSnaps[idx]?.exists)
+        .map((b) => b.id);
 
       res.status(200).json({
         practice,
@@ -9398,11 +9424,16 @@ exports.getDailyToolboxKick = onRequest(
         punished,
         leaderboard,
         allTimeRecord: practice ? null : allTimeRecord,
+        personalBestM: practice ? 0 : (Number(personalBests?.get(session.profile.uid)?.distanceM) || 0),
         allTimeTop10: practice ? [] : allTimeTop10,
         totalSolved: leaderboard.length,
         superRage,
         walletBalance: wallet.balance,
         doubleSpeedCost: 250,
+        yardForecast,
+        bounties,
+        claimedBounties,
+        cosmetics,
       });
     } catch (error) {
       console.error('getDailyToolboxKick failed', error);
@@ -9477,7 +9508,19 @@ exports.submitToolboxKickResult = onRequest(
       const existing = await ref.get();
       const existingData = existing.exists ? existing.data() || {} : {};
       const punished = Boolean(existingData.punished) || isToolboxPunishedProfile(session.profile);
-      const maxAttempts = mode === 'allOrNothing' ? 1 : 3;
+      const incomingHighlights = sanitizeToolboxHighlights(req.body?.highlights);
+      const existingHighlights = existingData.highlights
+        ? sanitizeToolboxHighlights(existingData.highlights)
+        : null;
+      const prevMaxFlash = Number(existingHighlights?.maxFlashMph) || 0;
+      const incMaxFlash = Number(incomingHighlights?.maxFlashMph) || 0;
+      const mergedMaxFlashMph = Math.max(prevMaxFlash, incMaxFlash);
+      const mergedFlashLocation = incMaxFlash >= prevMaxFlash && incomingHighlights?.flashLocation
+        ? incomingHighlights.flashLocation
+        : (existingHighlights?.flashLocation || incomingHighlights?.flashLocation || '');
+      const bonusGoGranted = Boolean(existingData.bonusGoGranted)
+        || (Boolean(req.body?.bonusGoGranted) && mergedMaxFlashMph > 250);
+      const maxAttempts = (mode === 'allOrNothing' ? 1 : 3) + (bonusGoGranted ? 1 : 0);
       // Honour client finalize; also finalize once all attempts are in.
       // Do NOT force-finalize non-tracked games — every attempt is saved as a partial.
       const finalize = req.body?.finalize === true
@@ -9514,6 +9557,20 @@ exports.submitToolboxKickResult = onRequest(
       const mergedAttempts = attempts.length
         ? attempts
         : (Array.isArray(existingData.attempts) ? existingData.attempts : []);
+      const baseHighlights = (incomingHighlights && (distanceM >= prevBest || !existingHighlights))
+        ? incomingHighlights
+        : existingHighlights;
+      const speedTicketReward = bonusGoGranted
+        ? 'bonus_go'
+        : (mergedMaxFlashMph > 0 ? 'coins' : '');
+      const nextHighlights = (baseHighlights || mergedMaxFlashMph > 0)
+        ? {
+          ...(baseHighlights || { peakMph: 0, peakAltM: 0, maxCombo: 0, landmark: '', badges: [] }),
+          ...(mergedMaxFlashMph > 0 ? { maxFlashMph: mergedMaxFlashMph } : {}),
+          ...(mergedFlashLocation ? { flashLocation: mergedFlashLocation } : {}),
+          ...(speedTicketReward ? { speedTicketReward } : {}),
+        }
+        : null;
 
       const payload = {
         uid: session.profile.uid,
@@ -9525,6 +9582,7 @@ exports.submitToolboxKickResult = onRequest(
         distanceM: bestDistance,
         attempts: mergedAttempts,
         energyDrinkUsed: Boolean(energyDrinkUsed || existingData.energyDrinkUsed),
+        bonusGoGranted,
         caughtCheating: false,
         punished,
         roundComplete: finalize,
@@ -9532,6 +9590,7 @@ exports.submitToolboxKickResult = onRequest(
         reloadCount: Math.max(0, Math.floor(Number(existingData.reloadCount) || 0)),
         forfeited: false,
         forfeitReason: null,
+        ...(nextHighlights ? { highlights: nextHighlights } : {}),
         completedAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       };
@@ -9606,24 +9665,30 @@ exports.claimToolboxKickFlightCoin = onRequest(
       const todayKey = getToolboxKickDayKey();
       const dayKey = String(req.body?.dayKey || todayKey).slice(0, 20) || todayKey;
       const slot = Math.floor(Number(req.body?.slot));
-      if (!Number.isFinite(slot) || slot < 0 || slot > 40) {
+      if (!Number.isFinite(slot) || slot < 0 || slot > 200) {
         res.status(400).json({ error: 'Invalid coin slot.' });
         return;
       }
-      const amount = Math.min(25, Math.max(1, Math.floor(Number(req.body?.amount) || 5)));
+      const rawSource = String(req.body?.source || '').trim();
+      const reason = rawSource === 'socket_10mm'
+        ? 'toolbox_socket_10mm'
+        : rawSource === 'speed_cam'
+          ? 'toolbox_speed_cam'
+          : 'toolbox_flight_coin';
+      const amount = Math.min(15, Math.max(1, Math.floor(Number(req.body?.amount) || 5)));
       const uid = session.profile.uid;
       const result = await awardCoins(db, {
         uid,
         amount,
-        reason: 'toolbox_flight_coin',
-        idempotencyKey: `toolboxkick:flight_coin:${dayKey}:${uid}:${slot}`,
+        reason,
+        idempotencyKey: `toolboxkick:${reason}:${dayKey}:${uid}:${slot}`,
         FieldValue: admin.firestore.FieldValue,
         fullName: session.profile.fullName || session.profile.email || '',
         meta: {
           gameKey: 'toolboxkick',
           dayKey,
-          source: 'flight_pickup',
-          refType: 'toolbox_flight_coin',
+          source: rawSource || 'flight_pickup',
+          refType: reason,
           refId: `${dayKey}:${slot}`,
         },
       });
@@ -9713,9 +9778,36 @@ exports.startToolboxKickRound = onRequest(
       }
 
       // Already locked / mid round (usually after F5) → log extra run, resume without nerf.
+      // Fresh bonus-reopened players can pick mode cleanly without incrementing reloadCount.
       const midRound = existingData?.status === 'in_progress'
         || (existingData?.status === 'won' && existingData?.roundComplete === false);
       if (midRound) {
+        const freshBonusReopen = Boolean(
+          existingData?.bonusReopenReason
+          && (!Array.isArray(existingData.attempts) || existingData.attempts.length === 0),
+        );
+        if (freshBonusReopen) {
+          await ref.set({
+            punished: Boolean(punished || existingData.punished),
+            mode,
+            status: clampToolboxKickDistance(existingData.distanceM) !== 0 || existingData.status === 'won'
+              ? 'won'
+              : 'in_progress',
+            roundComplete: false,
+            bonusReopenReason: null,
+            bonusReopenUsed: true,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          }, { merge: true });
+          const snap = await ref.get();
+          res.status(200).json({
+            practice: false,
+            game: serializeToolboxKickGame(snap.data() || { ...existingData, mode, punished }),
+            locked: true,
+            bonusRound: true,
+            punished,
+          });
+          return;
+        }
         const runPatch = markToolboxKickExtraRun(existingData, {
           FieldValue: admin.firestore.FieldValue,
           reason: 'restart',
@@ -9956,6 +10048,183 @@ exports.buyToolboxKickDoubleSpeed = onRequest(
   }),
 );
 
+
+// POST { bountyId, dayKey? } → claim a daily side bounty coin reward (idempotent).
+exports.claimToolboxKickBounty = onRequest(
+  { region: 'europe-west2' },
+  withCors(async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+    const session = await getVerifiedSessionUser(req);
+    if (!session) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    try {
+      const todayKey = getToolboxKickDayKey();
+      const dayKey = String(req.body?.dayKey || todayKey).slice(0, 20) || todayKey;
+      const bountyId = String(req.body?.bountyId || '').trim();
+      const todayBounties = getDailyBounties(dayKey);
+      const bounty = todayBounties.find((b) => b.id === bountyId);
+      if (!bounty) {
+        res.status(400).json({ error: 'Bounty not active today.' });
+        return;
+      }
+      const uid = session.profile.uid;
+      const result = await awardCoins(db, {
+        uid,
+        amount: bounty.coins,
+        reason: 'toolbox_bounty',
+        idempotencyKey: `toolboxkick:bounty:${dayKey}:${uid}:${bounty.id}`,
+        FieldValue: admin.firestore.FieldValue,
+        fullName: session.profile.fullName || session.profile.email || '',
+        meta: {
+          gameKey: 'toolboxkick',
+          dayKey,
+          source: 'daily_bounty',
+          refType: 'toolbox_bounty',
+          refId: `${dayKey}:${bounty.id}`,
+        },
+      });
+      res.status(200).json({
+        awarded: Boolean(result.awarded),
+        amount: result.awarded ? result.amount : 0,
+        balance: result.balance,
+        bountyId: bounty.id,
+        coinsAwarded: result.awarded
+          ? [{ amount: result.amount, reason: result.reason }]
+          : [],
+      });
+    } catch (error) {
+      console.error('claimToolboxKickBounty failed', error);
+      res.status(error.status || 500).json({ error: error.message || 'Failed to claim bounty.' });
+    }
+  }),
+);
+
+// POST { action: 'buy'|'equip', category: 'skin'|'trail', itemId } → cosmetic shop.
+exports.toolboxKickCosmetics = onRequest(
+  { region: 'europe-west2' },
+  withCors(async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ error: 'Method not allowed.' });
+      return;
+    }
+    const session = await getVerifiedSessionUser(req);
+    if (!session) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    try {
+      const uid = session.profile.uid;
+      const action = String(req.body?.action || '').trim();
+      const category = String(req.body?.category || '').trim();
+      const itemId = String(req.body?.itemId || '').trim();
+      const catalog = category === 'skin'
+        ? TOOLBOX_SKINS_CATALOG
+        : category === 'trail'
+          ? TOOLBOX_TRAILS_CATALOG
+          : null;
+      if (!catalog || !catalog[itemId]) {
+        res.status(400).json({ error: 'Unknown cosmetic item.' });
+        return;
+      }
+      if (action !== 'buy' && action !== 'equip') {
+        res.status(400).json({ error: 'Invalid action.' });
+        return;
+      }
+
+      const item = catalog[itemId];
+      const ref = db.collection(TOOLBOX_COSMETICS_COLLECTION).doc(uid);
+      const snap = await ref.get();
+      const current = normalizeToolboxCosmetics(snap.exists ? snap.data() || {} : {});
+      const ownedField = category === 'skin' ? 'ownedSkins' : 'ownedTrails';
+      const equippedField = category === 'skin' ? 'equippedSkin' : 'equippedTrail';
+      const ownedList = [...current[ownedField]];
+      let walletBalance = (await getWallet(db, uid)).balance;
+
+      if (action === 'equip') {
+        if (!ownedList.includes(itemId) && item.cost > 0) {
+          res.status(403).json({ error: 'You do not own this item yet.' });
+          return;
+        }
+        const nextOwned = [...new Set([...ownedList, itemId])];
+        await ref.set({
+          [ownedField]: nextOwned,
+          [equippedField]: itemId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        res.status(200).json({
+          ok: true,
+          cosmetics: normalizeToolboxCosmetics({ ...current, [ownedField]: nextOwned, [equippedField]: itemId }),
+          walletBalance,
+        });
+        return;
+      }
+
+      // action === 'buy'
+      if (ownedList.includes(itemId) || item.cost === 0) {
+        const nextOwned = [...new Set([...ownedList, itemId])];
+        await ref.set({
+          [ownedField]: nextOwned,
+          [equippedField]: itemId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        res.status(200).json({
+          ok: true,
+          cosmetics: normalizeToolboxCosmetics({ ...current, [ownedField]: nextOwned, [equippedField]: itemId }),
+          walletBalance,
+        });
+        return;
+      }
+
+      const spend = await spendCoins(db, {
+        uid,
+        amount: item.cost,
+        reason: 'toolbox_cosmetic',
+        idempotencyKey: `toolboxkick:cosmetic:${uid}:${category}:${itemId}`,
+        FieldValue: admin.firestore.FieldValue,
+        fullName: session.profile.fullName || session.profile.email || '',
+        meta: {
+          gameKey: 'toolboxkick',
+          source: 'cosmetic_shop',
+          refType: `toolbox_${category}`,
+          refId: itemId,
+        },
+      });
+      walletBalance = spend.balance;
+      if (spend.error === 'insufficient_funds') {
+        res.status(400).json({
+          error: `Not enough coins — ${item.name} costs ${item.cost}.`,
+          walletBalance,
+        });
+        return;
+      }
+      if (!spend.spent && !spend.duplicate) {
+        res.status(500).json({ error: 'Could not purchase item.', walletBalance });
+        return;
+      }
+
+      const nextOwned = [...new Set([...ownedList, itemId])];
+      await ref.set({
+        [ownedField]: nextOwned,
+        [equippedField]: itemId,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, { merge: true });
+      res.status(200).json({
+        ok: true,
+        spent: Boolean(spend.spent),
+        cosmetics: normalizeToolboxCosmetics({ ...current, [ownedField]: nextOwned, [equippedField]: itemId }),
+        walletBalance,
+      });
+    } catch (error) {
+      console.error('toolboxKickCosmetics failed', error);
+      res.status(error.status || 500).json({ error: error.message || 'Failed to update cosmetics.' });
+    }
+  }),
+);
 
 async function buildWantedChallengeLeaderboard(dayKey, challenge) {
   const challengeKey = normalizeWantedChallenge(challenge);
@@ -12168,6 +12437,7 @@ async function buildToolboxKickLeaderboardBundle(dayKey) {
       shameScore: Boolean(data.shameScore),
       resultLabelOverride: data.resultLabelOverride ? String(data.resultLabelOverride) : null,
       leaderboardGif: data.leaderboardGif ? String(data.leaderboardGif) : null,
+      highlights: data.highlights ? sanitizeToolboxHighlights(data.highlights) : null,
       dayKey: data.dayKey || '',
       completedAt: data.completedAt?.toDate?.()?.toISOString?.() || null,
     };
@@ -12223,6 +12493,7 @@ async function buildToolboxKickLeaderboardBundle(dayKey) {
       investigate: row.investigate,
       shameScore: row.shameScore,
       leaderboardGif: row.leaderboardGif,
+      highlights: row.highlights || null,
       failed: row.forfeited || row.shameScore,
       rank: row.rank,
       joint: row.joint,
@@ -12234,7 +12505,7 @@ async function buildToolboxKickLeaderboardBundle(dayKey) {
     };
   });
 
-  return { leaderboard, allTimeRecord: worldRecord, allTimeTop10 };
+  return { leaderboard, allTimeRecord: worldRecord, allTimeTop10, personalBests };
 }
 
 async function buildToolboxKickLeaderboard(dayKey) {
