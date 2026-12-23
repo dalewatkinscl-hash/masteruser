@@ -5,6 +5,7 @@ import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import PortalThemeSync from './components/PortalThemeSync';
 import AppErrorBoundary from './components/AppErrorBoundary';
+import { forceFreshReload } from './utils/chunkRecovery';
 import PageSpinner from './components/PageSpinner';
 import RouteDocumentTitle from './components/RouteDocumentTitle';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -26,7 +27,7 @@ function lazyPage(importer) {
     } catch (error) {
       if (!sessionStorage.getItem(key)) {
         sessionStorage.setItem(key, '1');
-        window.location.reload();
+        forceFreshReload();
         return { default: () => null };
       }
       sessionStorage.removeItem(key);

@@ -80,7 +80,11 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(
+      fetch(request.url, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        redirect: 'follow',
+      }).catch(
         () =>
           new Response(OFFLINE_HTML, {
             status: 503,
