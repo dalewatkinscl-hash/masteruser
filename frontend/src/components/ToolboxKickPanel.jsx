@@ -2070,7 +2070,7 @@ function drawToolbox(ctx, x, y, rot, flying, oiled = false) {
   ctx.restore();
 }
 
-function drawCoach(ctx, x, y, w, h) {
+function drawCoach(ctx, x, y, w, h, sprite = null) {
   // High-impact side-view coach (Country Lion maroon + cream stripe)
   ctx.save();
   ctx.translate(x, y);
@@ -2078,6 +2078,14 @@ function drawCoach(ctx, x, y, w, h) {
   ctx.beginPath();
   ctx.ellipse(w * 0.5, 4, w * 0.48, 7, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (sprite && sprite.width && sprite.height) {
+    const aspect = sprite.width / sprite.height;
+    const drawH = Math.max(h, Math.min(h * 1.18, w / aspect));
+    const drawW = drawH * aspect;
+    ctx.drawImage(sprite, (w - drawW) * 0.5, -drawH + 3, drawW, drawH);
+    ctx.restore();
+    return;
+  }
   const grad = ctx.createLinearGradient(0, -h, 0, 0);
   grad.addColorStop(0, '#9f1239');
   grad.addColorStop(0.45, '#7f1d1d');
@@ -2432,8 +2440,8 @@ function drawHotAirBalloon(ctx, x, y, frame = 0, opts = {}) {
   ctx.restore();
 }
 
-/** Ultra-rare black Porsche Macan — canvas silhouette. */
-function drawMacan(ctx, x, y, frame = 0) {
+/** Ultra-rare black Porsche Macan — custom sprite or canvas silhouette. */
+function drawMacan(ctx, x, y, frame = 0, sprite = null) {
   ctx.save();
   ctx.translate(x, y);
   const w = 92;
@@ -2450,6 +2458,14 @@ function drawMacan(ctx, x, y, frame = 0) {
   ctx.beginPath();
   ctx.ellipse(w * 0.45, 2, 46, 7, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawW = 108;
+    const drawH = drawW * (sprite.height / sprite.width);
+    ctx.drawImage(sprite, -8, -drawH + 2, drawW, drawH);
+    ctx.restore();
+    return;
+  }
 
   // body
   ctx.fillStyle = '#0a0a0a';
@@ -2510,6 +2526,47 @@ function drawMacan(ctx, x, y, frame = 0) {
   ctx.fillText('MACAN', w * 0.45, -12);
 
   ctx.restore();
+}
+
+function drawDickSprite(ctx, sprite, x, y, frame = 0, {
+  flip = false,
+  kicking = false,
+  catching = false,
+  running = false,
+} = {}) {
+  if (!sprite || !sprite.width || !sprite.height) return false;
+  const h = 86;
+  const w = (sprite.width / sprite.height) * h;
+  let offsetY = Math.sin(frame * 0.1) * 1.2;
+  let tilt = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  if (running) {
+    offsetY = -Math.abs(Math.sin(frame * 0.3)) * 4;
+    tilt = 0.07;
+  }
+  if (catching && !kicking) {
+    scaleX = 1.04;
+    scaleY = 0.94;
+  }
+  if (kicking) {
+    offsetY = -6;
+    tilt = -0.16;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  // Subtle ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(0, offsetY);
+  if (flip) ctx.scale(-1, 1);
+  if (tilt) ctx.rotate(tilt);
+  ctx.scale(scaleX, scaleY);
+  ctx.drawImage(sprite, -w / 2, -h, w, h);
+  ctx.restore();
+  return true;
 }
 
 /**
@@ -5487,7 +5544,7 @@ function ToolboxKickGame({
         if (it.type === 'coach') {
           if (isChristmas) drawChristmasCoach(ctx, sx, GROUND_Y, it.w, it.h, animFrame);
           else if (isHalloween) drawHalloweenCoach(ctx, sx, GROUND_Y, it.w, it.h, animFrame);
-          else drawCoach(ctx, sx, GROUND_Y, it.w, it.h);
+          else drawCoach(ctx, sx, GROUND_Y, it.w, it.h, gfx?.img('coachCustom'));
         }
         else if (it.type === 'sack') {
           if (isChristmas) drawChristmasSack(ctx, sx, GROUND_Y, it.r);
@@ -5533,7 +5590,7 @@ function ToolboxKickGame({
         else if (it.type === 'macan') {
           if (isChristmas) drawChristmasMacan(ctx, sx, GROUND_Y, animFrame);
           else if (isHalloween) drawHalloweenMacan(ctx, sx, GROUND_Y, animFrame);
-          else drawMacan(ctx, sx, GROUND_Y, animFrame);
+          else drawMacan(ctx, sx, GROUND_Y, animFrame, gfx?.img('macanCustom'));
         }
         else if (it.type === 'chelle') {
           const reacting = st.chelleReact && st.chelleReact.x === it.x;
@@ -5591,7 +5648,11 @@ function ToolboxKickGame({
           const face = catching ? (st.dickCatch.facing || 1) : 1;
           const kicking = catching && st.dickCatch.frame >= DICK_QTE_FLASH && st.dickCatch.frame < DICK_QTE_BOOT + 8;
           const spr = kicking ? 'dickKick' : (catching ? 'dickHit' : 'dickIdle');
-          const drew = gfx?.drawCharSprite(ctx, spr, sx, GROUND_Y, {
+          const drew = drawDickSprite(ctx, gfx?.img('dickCustom'), sx, GROUND_Y, animFrame, {
+            flip: face < 0,
+            kicking,
+            catching: Boolean(catching),
+          }) || gfx?.drawCharSprite(ctx, spr, sx, GROUND_Y, {
             flip: face < 0,
             scale: 1.1,
           });
@@ -5659,7 +5720,7 @@ function ToolboxKickGame({
           drawJetWash(ctx, sx, GROUND_Y, animFrame);
         }
         else if (it.type === 'speedCam') {
-          drawSpeedCam(ctx, sx, GROUND_Y, animFrame, Boolean(it.flashed));
+          drawSpeedCam(ctx, sx, GROUND_Y, animFrame, Boolean(it.flashed), gfx?.img('speedCamCustom'));
         }
         else if (it.type === 'flightCoin' && !it.collected) {
           if (!isChristmas && !isHalloween && it.altIdx === 0) {
@@ -5712,14 +5773,22 @@ function ToolboxKickGame({
         if (sx > visMinSx && sx < visMaxSx) {
           const kickingRevenge = pr.stage === 'grab' && pr.frame >= 30 && pr.frame < 42;
           const runningRevenge = pr.stage === 'walk';
-          ctx.save();
-          ctx.translate(sx, GROUND_Y);
-          ctx.scale(pr.facing < 0 ? -1 : 1, 1);
-          drawMechanic(ctx, 0, 0, st.frame, {
+          const drewRevenge = drawDickSprite(ctx, gfx?.img('dickCustom'), sx, GROUND_Y, animFrame, {
+            flip: pr.facing < 0,
             kicking: kickingRevenge,
+            catching: pr.stage === 'grab',
             running: runningRevenge,
           });
-          ctx.restore();
+          if (!drewRevenge) {
+            ctx.save();
+            ctx.translate(sx, GROUND_Y);
+            ctx.scale(pr.facing < 0 ? -1 : 1, 1);
+            drawMechanic(ctx, 0, 0, st.frame, {
+              kicking: kickingRevenge,
+              running: runningRevenge,
+            });
+            ctx.restore();
+          }
           if (isChristmas) {
             drawChristmasDickOverlay(ctx, sx, GROUND_Y, animFrame, {
               face: pr.facing,

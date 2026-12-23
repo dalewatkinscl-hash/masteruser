@@ -5,7 +5,7 @@
 
 const ASSET_BASE = '/toolbox-kick/assets';
 /** Bump when replacing public sprites/SFX so browsers skip stale cache. */
-const ASSET_VER = 'sfx-cc0-v2';
+const ASSET_VER = 'sprites-v3';
 
 const GFX_FILES = {
   bgSky: 'gfx/bg_sky.png',
@@ -18,6 +18,11 @@ const GFX_FILES = {
   sign: 'gfx/sign.png',
   toolboxCrate: 'gfx/toolbox_crate.png',
   toolboxBlock: 'gfx/toolbox_block.png',
+  toolboxChrome: 'gfx/toolbox_chrome.png',
+  coachCustom: 'gfx/coach_country_lion.png',
+  macanCustom: 'gfx/macan_custom.png',
+  speedCamCustom: 'gfx/speed_cam_custom.png',
+  dickCustom: 'gfx/dick_custom.png',
   mechIdle: 'gfx/human_mech_idle.png',
   mechKick: 'gfx/human_mech_kick.png',
   mechWalkA: 'gfx/human_mech_walk_a.png',
@@ -417,16 +422,23 @@ export function createToolboxKickGfx() {
   }
 
   function drawToolboxSprite(ctx, x, y, rot, flying, oiled = false) {
-    const crate = img('toolboxCrate') || img('toolboxBlock');
+    const chrome = img('toolboxChrome');
+    const crate = chrome ? null : (img('toolboxCrate') || img('toolboxBlock'));
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
     // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.beginPath();
-    ctx.ellipse(0, 12, 18, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 14, 18, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    if (crate) {
+    if (chrome && chrome.width && chrome.height) {
+      const h = 42;
+      const w = (chrome.width / chrome.height) * h;
+      if (oiled) ctx.filter = 'brightness(0.68) sepia(0.45)';
+      ctx.drawImage(chrome, -w / 2, -h / 2, w, h);
+      ctx.filter = 'none';
+    } else if (crate) {
       const w = 40;
       const h = 34;
       if (oiled) ctx.filter = 'sepia(0.55) saturate(0.7) brightness(0.75)';
@@ -442,6 +454,7 @@ export function createToolboxKickGfx() {
       ctx.arc(0, -h / 2 - 6, 6, Math.PI, 0);
       ctx.stroke();
     } else {
+      ctx.restore();
       return false;
     }
     if (flying) {

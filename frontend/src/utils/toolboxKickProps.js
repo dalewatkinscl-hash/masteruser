@@ -169,9 +169,41 @@ export function drawMotRamp(ctx, x, groundY) {
   ctx.restore();
 }
 
-export function drawSpeedCam(ctx, x, groundY, frame = 0, flashed = false) {
+export function drawSpeedCam(ctx, x, groundY, frame = 0, flashed = false, sprite = null) {
   ctx.save();
   ctx.translate(x, groundY);
+
+  if (sprite && sprite.width && sprite.height) {
+    const drawH = 82;
+    const drawW = drawH * (sprite.width / sprite.height);
+    const drawX = 26 - drawW * 0.5;
+    const drawY = -drawH + 2;
+
+    // Soft shadow under the pole base
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(26, 2, 22, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.drawImage(sprite, drawX, drawY, drawW, drawH);
+
+    if (flashed) {
+      const fx = 26 + drawW * 0.25;
+      const fy = -drawH * 0.60;
+      const pulse = 18 + Math.sin(frame * 0.6) * 4;
+      const grad = ctx.createRadialGradient(fx, fy, 2, fx, fy, pulse * 1.4);
+      grad.addColorStop(0, 'rgba(255,255,255,0.98)');
+      grad.addColorStop(0.45, 'rgba(254,240,138,0.85)');
+      grad.addColorStop(1, 'rgba(254,240,138,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, pulse * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    return;
+  }
 
   // Shadow
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
