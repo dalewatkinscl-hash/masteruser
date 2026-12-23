@@ -224,21 +224,29 @@ export async function submitAttendanceClock({ token, type, user }) {
 
   if (best) {
     expectedAtIso = new Date(best.expectedAt).toISOString();
-    const isShiftEnd = punchType === 'out' && best.event.type === 'shift_end';
+    const isClockOut =
+      punchType === 'out' &&
+      (best.event.type === 'shift_end' || best.event.type === 'lunch_out');
+    const isShiftEnd = isClockOut && best.event.type === 'shift_end';
 
-    if (isShiftEnd) {
+    if (isClockOut) {
       overtimeMinutes =
-        now >= best.expectedAt + OVERTIME_AFTER_MS
+        isShiftEnd && now >= best.expectedAt + OVERTIME_AFTER_MS
           ? Math.max(1, Math.round((now - best.expectedAt) / 60000))
           : 0;
       await updateDoc(best.ref, {
         status: 'ok',
         matchedClockingId: clockingRef.id,
         matchedAt: at,
-        overtimeMinutes,
+        ...(isShiftEnd ? { overtimeMinutes } : {}),
         updatedAt: new Date(),
       });
-      matched = { id: best.id, type: best.event.type, status: 'ok', overtimeMinutes };
+      matched = {
+        id: best.id,
+        type: best.event.type,
+        status: 'ok',
+        ...(isShiftEnd ? { overtimeMinutes } : {}),
+      };
 
       if (overtimeMinutes > 0) {
         irregularityId = await ensureIrregularity(db, {
@@ -256,7 +264,7 @@ export async function submitAttendanceClock({ token, type, user }) {
 
       if (now + EARLY_OUT_TOLERANCE_MS < best.expectedAt) {
         earlyOut = true;
-        await ensureIrregularity(db, {
+        irregularityId = await ensureIrregularity(db, {
           uid,
           expectedEventId: best.id,
           kind: 'early_out',

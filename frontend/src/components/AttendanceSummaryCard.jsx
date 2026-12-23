@@ -6,6 +6,7 @@ import { CalendarIcon, ExternalLinkIcon } from './PortalIcons';
 
 const DEFAULT_SHIFT_HOURS = 10.5;
 const LATE_AFTER_MS = 60 * 1000;
+const EARLY_OUT_TOLERANCE_MS = 5 * 60 * 1000;
 
 const ACTIVITY_LABELS = {
   cpc_training: 'CPC Training',
@@ -74,35 +75,45 @@ function lateMinsBetween(actualAt, expectedAt) {
   return Math.max(1, Math.round((actualAt.getTime() - expectedAt.getTime()) / 60000));
 }
 
+function earlyMinsBetween(actualAt, expectedAt) {
+  if (!actualAt || !expectedAt) return 0;
+  return Math.max(1, Math.round((expectedAt.getTime() - actualAt.getTime()) / 60000));
+}
+
 function slotBoxClass(status) {
   if (status?.state === 'ok') {
     return 'cl-keep-white rounded-lg border border-emerald-500 bg-emerald-600 text-white px-2.5 py-1.5 shadow-[0_0_12px_rgba(16,185,129,0.4)] transition-all';
   }
-  if (status?.state === 'late') {
+  if (status?.state === 'late' || status?.state === 'early') {
     return 'cl-keep-white rounded-lg border border-red-500 bg-red-600 text-white px-2.5 py-1.5 shadow-[0_0_12px_rgba(239,68,68,0.4)] transition-all';
   }
   return 'rounded-lg border border-cl-border bg-cl-elevated px-2.5 py-1.5 transition-all';
 }
 
 function slotLabelClass(status) {
-  return status?.state === 'ok' || status?.state === 'late'
+  return status?.state === 'ok' || status?.state === 'late' || status?.state === 'early'
     ? 'text-[10px] font-semibold uppercase tracking-wider text-white/85'
     : 'text-[10px] font-semibold uppercase tracking-wider text-cl-muted';
 }
 
 function slotValueClass(status) {
-  return status?.state === 'ok' || status?.state === 'late'
+  return status?.state === 'ok' || status?.state === 'late' || status?.state === 'early'
     ? 'text-xs sm:text-sm font-semibold text-white mt-0.5 tabular-nums'
     : 'text-xs sm:text-sm font-semibold text-cl-fg mt-0.5 tabular-nums';
 }
 
 function formatSinglePunchStatus(res, meta = {}) {
   if (!res) return null;
-  if (res.state === 'late') {
-    const mins = lateMinsBetween(res.actualAt, res.expectedAt);
+  if (res.state === 'late' || res.state === 'early') {
+    const isEarly = res.state === 'early';
+    const mins = isEarly
+      ? earlyMinsBetween(res.actualAt, res.expectedAt)
+      : lateMinsBetween(res.actualAt, res.expectedAt);
     return {
-      state: 'late',
-      detail: `Late ${formatTime(res.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+      state: res.state,
+      detail: isEarly
+        ? `Early ${formatTime(res.actualAt)}${mins ? ` (-${mins}m)` : ''}`
+        : `Late ${formatTime(res.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
       label: meta.label || '',
       eventType: res.eventType || meta.eventType || '',
       expectedEventId: res.expectedEventId || '',
@@ -151,8 +162,16 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
     const expectedAt = toDate(ev.expectedAt) || null;
     if (!actualAt && ev.status !== 'ok' && ev.status !== 'late') return null;
     const matchedIrreg = findIrreg(ev.id, ev.matchedClockingId);
+    const isClockOut = ev.type === 'shift_end' || ev.type === 'lunch_out';
+    let state = ev.status === 'late' ? 'late' : 'ok';
+    if (isClockOut) {
+      state =
+        actualAt && expectedAt && actualAt.getTime() + EARLY_OUT_TOLERANCE_MS < expectedAt.getTime()
+          ? 'early'
+          : 'ok';
+    }
     return {
-      state: ev.status === 'late' ? 'late' : 'ok',
+      state,
       actualAt,
       expectedAt,
       eventType: ev.type || '',
@@ -214,7 +233,9 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
           const matchedIrreg = findIrreg(lunchOutEvents[0]?.id, matchOut.id);
           outRes = {
             state:
-              actualAt.getTime() > lunchStartExpected.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+              actualAt.getTime() + EARLY_OUT_TOLERANCE_MS < lunchStartExpected.getTime()
+                ? 'early'
+                : 'ok',
             actualAt,
             expectedAt: lunchStartExpected,
             eventType: 'lunch_out',
@@ -249,20 +270,26 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
       }
     }
 
-    if (outRes?.state === 'late' || inRes?.state === 'late') {
-      const latePunch = inRes?.state === 'late' ? inRes : outRes;
-      const mins = lateMinsBetween(latePunch.actualAt, latePunch.expectedAt);
+    const isFlagged = (res) => res?.state === 'late' || res?.state === 'early';
+    if (isFlagged(outRes) || isFlagged(inRes)) {
+      const flaggedPunch = isFlagged(inRes) ? inRes : outRes;
+      const isEarly = flaggedPunch.state === 'early';
+      const mins = isEarly
+        ? earlyMinsBetween(flaggedPunch.actualAt, flaggedPunch.expectedAt)
+        : lateMinsBetween(flaggedPunch.actualAt, flaggedPunch.expectedAt);
       lunch = {
-        state: 'late',
-        detail: `Late ${formatTime(latePunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
-        label: inRes?.state === 'late' ? 'Lunch return' : 'Lunch out',
-        eventType: latePunch.eventType || (inRes?.state === 'late' ? 'lunch_in' : 'lunch_out'),
-        expectedEventId: latePunch.expectedEventId || '',
-        clockingId: latePunch.clockingId || '',
-        expectedAt: latePunch.expectedAt || null,
-        actualAt: latePunch.actualAt || null,
-        irregularityId: latePunch.irregularityId || '',
-        existingComment: latePunch.existingComment || '',
+        state: flaggedPunch.state,
+        detail: isEarly
+          ? `Early ${formatTime(flaggedPunch.actualAt)}${mins ? ` (-${mins}m)` : ''}`
+          : `Late ${formatTime(flaggedPunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+        label: isFlagged(inRes) ? 'Lunch return' : 'Lunch out',
+        eventType: flaggedPunch.eventType || (isFlagged(inRes) ? 'lunch_in' : 'lunch_out'),
+        expectedEventId: flaggedPunch.expectedEventId || '',
+        clockingId: flaggedPunch.clockingId || '',
+        expectedAt: flaggedPunch.expectedAt || null,
+        actualAt: flaggedPunch.actualAt || null,
+        irregularityId: flaggedPunch.irregularityId || '',
+        existingComment: flaggedPunch.existingComment || '',
       };
     } else if (outRes && inRes) {
       lunch = {
@@ -297,7 +324,8 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
         const lastEndEv = endEvents[endEvents.length - 1];
         const matchedIrreg = findIrreg(lastEndEv?.id, matchOut.id);
         finishRes = {
-          state: actualAt.getTime() > expectedAt.getTime() + LATE_AFTER_MS ? 'late' : 'ok',
+          state:
+            actualAt.getTime() + EARLY_OUT_TOLERANCE_MS < expectedAt.getTime() ? 'early' : 'ok',
           actualAt,
           expectedAt,
           eventType: 'shift_end',
@@ -314,20 +342,26 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
   // Split shifts (AM / PM)
   const combinePair = (sRes, eRes, label) => {
     if (!sRes && !eRes) return null;
-    if (sRes?.state === 'late' || eRes?.state === 'late') {
-      const latePunch = sRes?.state === 'late' ? sRes : eRes;
-      const mins = lateMinsBetween(latePunch.actualAt, latePunch.expectedAt);
+    const isFlagged = (res) => res?.state === 'late' || res?.state === 'early';
+    if (isFlagged(sRes) || isFlagged(eRes)) {
+      const flaggedPunch = isFlagged(sRes) ? sRes : eRes;
+      const isEarly = flaggedPunch.state === 'early';
+      const mins = isEarly
+        ? earlyMinsBetween(flaggedPunch.actualAt, flaggedPunch.expectedAt)
+        : lateMinsBetween(flaggedPunch.actualAt, flaggedPunch.expectedAt);
       return {
-        state: 'late',
-        detail: `Late ${formatTime(latePunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
+        state: flaggedPunch.state,
+        detail: isEarly
+          ? `Early ${formatTime(flaggedPunch.actualAt)}${mins ? ` (-${mins}m)` : ''}`
+          : `Late ${formatTime(flaggedPunch.actualAt)}${mins ? ` (+${mins}m)` : ''}`,
         label,
-        eventType: latePunch.eventType || (sRes?.state === 'late' ? 'shift_start' : 'shift_end'),
-        expectedEventId: latePunch.expectedEventId || '',
-        clockingId: latePunch.clockingId || '',
-        expectedAt: latePunch.expectedAt || null,
-        actualAt: latePunch.actualAt || null,
-        irregularityId: latePunch.irregularityId || '',
-        existingComment: latePunch.existingComment || '',
+        eventType: flaggedPunch.eventType || (isFlagged(sRes) ? 'shift_start' : 'shift_end'),
+        expectedEventId: flaggedPunch.expectedEventId || '',
+        clockingId: flaggedPunch.clockingId || '',
+        expectedAt: flaggedPunch.expectedAt || null,
+        actualAt: flaggedPunch.actualAt || null,
+        irregularityId: flaggedPunch.irregularityId || '',
+        existingComment: flaggedPunch.existingComment || '',
       };
     }
     if (sRes && eRes) {
@@ -348,7 +382,7 @@ function evaluateTodaySlotStatuses({ shift, events, clockings, irregularities = 
 }
 
 function SlotTile({ status, label, value, onSelectLateSlot }) {
-  const isLate = status?.state === 'late';
+  const isFlagged = status?.state === 'late' || status?.state === 'early';
   const content = (
     <>
       <div className={slotLabelClass(status)}>{label}</div>
@@ -358,7 +392,7 @@ function SlotTile({ status, label, value, onSelectLateSlot }) {
           {status.detail}
         </div>
       ) : null}
-      {isLate ? (
+      {isFlagged ? (
         <div className="text-[9px] font-medium text-white/85 mt-0.5 truncate underline decoration-white/50">
           {status.existingComment ? 'Reason saved ✓ · tap to edit' : 'Tap to add reason'}
         </div>
@@ -366,7 +400,7 @@ function SlotTile({ status, label, value, onSelectLateSlot }) {
     </>
   );
 
-  if (isLate && onSelectLateSlot) {
+  if (isFlagged && onSelectLateSlot) {
     return (
       <button
         type="button"
@@ -374,7 +408,9 @@ function SlotTile({ status, label, value, onSelectLateSlot }) {
         title={
           status.existingComment
             ? `Saved reason: ${status.existingComment}\nClick to edit`
-            : 'Click to add a reason for being late'
+            : status.state === 'early'
+              ? 'Click to add a reason for clocking out early'
+              : 'Click to add a reason for being late'
         }
         className={`${slotBoxClass(status)} cursor-pointer hover:bg-red-500 text-left w-full focus:outline-none focus:ring-2 focus:ring-red-300`}
       >
