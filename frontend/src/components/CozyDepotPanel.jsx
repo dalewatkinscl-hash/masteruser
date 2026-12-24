@@ -62,13 +62,6 @@ function ThumbIcon({ itemKey, era = 1 }) {
       </div>
     );
   }
-  if (itemKey === 'decor_garden') {
-    return (
-      <div className="w-11 h-11 rounded-lg bg-emerald-100 border border-emerald-700/30 flex items-center justify-center text-2xl shadow-inner">
-        <span aria-hidden>🌷</span>
-      </div>
-    );
-  }
   return null;
 }
 

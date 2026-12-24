@@ -207,12 +207,12 @@ export const BUILDINGS = {
     cost: 75,
     era: 1,
     sprite: 'tree_oak',
-    badge: '+6 Charm',
+    badge: '+8 Charm',
     blurb: 'Sunlit countryside oak. Boosts passenger tips across the yard.',
     removable: true,
     movable: true,
     isTileOverlay: false,
-    charm: 6,
+    charm: 8,
   },
   tree_autumn: {
     key: 'tree_autumn',
@@ -221,12 +221,12 @@ export const BUILDINGS = {
     cost: 90,
     era: 1,
     sprite: 'tree_autumn',
-    badge: '+8 Charm',
+    badge: '+10 Charm',
     blurb: 'Warm amber autumn foliage that glows at golden hour.',
     removable: true,
     movable: true,
     isTileOverlay: false,
-    charm: 8,
+    charm: 10,
   },
   decor_garden: {
     key: 'decor_garden',
@@ -236,7 +236,7 @@ export const BUILDINGS = {
     era: 1,
     sprite: null,
     badge: '+10 Charm · Dusk Glow',
-    blurb: 'English flowerbed, oak bench & Victorian lamp that glows at dusk.',
+    blurb: 'English flowerbed, oak bench & Victorian lamp (awaiting sprite).',
     removable: true,
     movable: true,
     isTileOverlay: false,
@@ -252,7 +252,6 @@ export const BUILDABLE_ORDER = [
   'fuel',
   'tree_oak',
   'tree_autumn',
-  'decor_garden',
 ];
 
 export const COACH_TIERS = {
@@ -727,7 +726,7 @@ export function createInitialDepotState() {
       { id: 'bay_2', type: 'bay', x: 6, y: 5, facing: 'NW', placedAt: 0 },
       { id: 'tree_1', type: 'tree_oak', x: 3, y: 3, placedAt: 0 },
       { id: 'tree_2', type: 'tree_autumn', x: 6, y: 3, placedAt: 0 },
-      { id: 'garden_1', type: 'decor_garden', x: 3, y: 6, placedAt: 0 },
+      { id: 'tree_3', type: 'tree_oak', x: 3, y: 6, placedAt: 0 },
     ],
     coaches: [
       {
@@ -782,13 +781,16 @@ export function loadDepotState() {
     if (!parsed || parsed.version !== 2 || !Array.isArray(parsed.ownedTiles) || !Array.isArray(parsed.placements)) {
       return createInitialDepotState();
     }
-    // Migrate old tier IDs if a prior prototype save existed
+    // Migrate old tier IDs & swap legacy procedural garden bench to matching oak sprite
     const migratedCoaches = (parsed.coaches || []).map((c) => {
       if (c.tierId === 'mini') return { ...c, tierId: 'classic' };
       if (c.tierId === 'red') return { ...c, tierId: 'heritage' };
       return c;
     });
-    return reconcileOfflineRoutes({ ...parsed, coaches: migratedCoaches });
+    const migratedPlacements = (parsed.placements || []).map((p) => (
+      p.type === 'decor_garden' ? { ...p, type: 'tree_autumn' } : p
+    ));
+    return reconcileOfflineRoutes({ ...parsed, coaches: migratedCoaches, placements: migratedPlacements });
   } catch {
     return createInitialDepotState();
   }

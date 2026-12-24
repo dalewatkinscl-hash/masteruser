@@ -161,124 +161,6 @@ const SPRITE_DRAW_SIZES = {
   coach_ev_nw: { w: 86, offsetX: -3, offsetY: 14 },
 };
 
-/** Hand-inked cozy British courtyard flowerbed, oak bench & Victorian lamp matching our sprite palette. */
-function drawCozyGarden(ctx, duskGlow = 0, alpha = 1) {
-  ctx.save();
-  ctx.globalAlpha *= alpha;
-
-  // Soft ground contact shadow
-  ctx.fillStyle = 'rgba(28, 22, 16, 0.24)';
-  ctx.beginPath();
-  ctx.ellipse(0, 4, 42, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Stone-edged isometric flowerbed diamond
-  drawDiamond(ctx, -6, 0, 34, 16);
-  ctx.fillStyle = '#c8beaa';
-  ctx.strokeStyle = '#3b2b1e';
-  ctx.lineWidth = 2;
-  ctx.fill();
-  ctx.stroke();
-
-  // Rich soil inside bed
-  drawDiamond(ctx, -6, -1, 28, 12.5);
-  ctx.fillStyle = '#5c4028';
-  ctx.fill();
-
-  // Lush foliage tufts
-  const tufts = [
-    [-20, -2, 8, '#4d7c3f'],
-    [-8, -7, 9, '#5b8c49'],
-    [6, -3, 8, '#47723b'],
-    [-12, 3, 7, '#60944b'],
-    [-1, 5, 7, '#4f7d41'],
-  ];
-  for (const [tx, ty, r, col] of tufts) {
-    ctx.fillStyle = col;
-    ctx.strokeStyle = '#332519';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(tx, ty, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  // English blooms (lavender, marigolds, crimson roses)
-  const blooms = [
-    [-22, -5, '#c084fc'], [-17, -2, '#facc15'], [-12, -9, '#e11d48'],
-    [-6, -6, '#fb923c'], [-1, -8, '#a855f7'], [5, -5, '#e11d48'],
-    [-14, 1, '#fef08a'], [-4, 1, '#f43f5e'], [2, 2, '#c084fc'],
-    [-9, 6, '#fbbf24'], [9, -1, '#fde047'],
-  ];
-  for (const [fx, fy, col] of blooms) {
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.arc(fx, fy, 3.1, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Warm honey-oak slatted park bench
-  ctx.strokeStyle = '#3b2819';
-  ctx.lineWidth = 1.8;
-  // Legs
-  ctx.fillStyle = '#2d2926';
-  ctx.fillRect(-16, -2, 3, 9);
-  ctx.fillRect(0, 4, 3, 9);
-  // Seat & backrest
-  ctx.fillStyle = '#b47439';
-  ctx.beginPath();
-  ctx.moveTo(-19, -5);
-  ctx.lineTo(3, 5);
-  ctx.lineTo(9, 1);
-  ctx.lineTo(-13, -9);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#c88948';
-  ctx.beginPath();
-  ctx.moveTo(-14, -17);
-  ctx.lineTo(8, -7);
-  ctx.lineTo(8, -1);
-  ctx.lineTo(-14, -11);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Vintage cast-iron Victorian streetlamp on the right side
-  ctx.fillStyle = '#2c2926';
-  ctx.strokeStyle = '#1f1914';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.ellipse(24, -1, 5.5, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillRect(22, -48, 4, 48);
-  // Lamp crossbar
-  ctx.fillRect(19, -42, 10, 2.5);
-  // Glowing glass lantern head
-  ctx.fillStyle = duskGlow > 0.2 ? '#fef08a' : '#fde68a';
-  ctx.strokeStyle = '#2c2926';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(18, -48);
-  ctx.lineTo(30, -48);
-  ctx.lineTo(28, -59);
-  ctx.lineTo(20, -59);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Lantern cap
-  ctx.fillStyle = '#2c2926';
-  ctx.beginPath();
-  ctx.moveTo(16, -59);
-  ctx.lineTo(32, -59);
-  ctx.lineTo(24, -66);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.restore();
-}
-
 /** Build a smooth waypoint path from a bay to the country highway via the gate (BFS over roadSet). */
 function buildDriveOutPath(bay, roadSet = new Set()) {
   const bx = bay?.x ?? 3;
@@ -530,7 +412,6 @@ export default function CozyDepotCanvas({
       phase: i * 1.9,
     })),
   );
-  const staffRef = useRef([]);
   const collectBubblesRef = useRef([]); // screen-space clickable collect pills
   const coachAnimRef = useRef({}); // coachId -> { kind: 'out'|'in', startedAt, durationMs }
   const placedPopRef = useRef({}); // placementId -> timestamp
@@ -565,25 +446,6 @@ export default function CozyDepotCanvas({
     if (!zoomNonce) return;
     camRef.current.targetZoom = Math.max(0.65, Math.min(1.65, camRef.current.targetZoom + zoomNonce.delta));
   }, [zoomNonce]);
-
-  // Seed cozy strolling yard staff
-  useEffect(() => {
-    const colors = ['#b91c1c', '#f59e0b', '#0f766e', '#1d4ed8', '#be123c'];
-    const targetCount = Math.min(5, Math.max(2, (state?.era || 1) + 1));
-    while (staffRef.current.length < targetCount) {
-      const i = staffRef.current.length;
-      staffRef.current.push({
-        id: i,
-        gx: 4.5 + (i % 2) * 0.6,
-        gy: 4.8 + Math.floor(i / 2) * 0.4,
-        tx: 5,
-        ty: 5,
-        wait: 0.5 + i * 0.7,
-        jacket: colors[i % colors.length],
-        phase: i * 1.4,
-      });
-    }
-  }, [state?.era]);
 
   // Track newly placed buildings for bounce pop-in + coach drive animations
   useEffect(() => {
@@ -1136,22 +998,46 @@ export default function CozyDepotCanvas({
               else { x1 = wx; y1 = wy + HH; x2 = wx - HW; y2 = wy; }
               ctx.save();
               ctx.lineCap = 'round';
-              ctx.strokeStyle = '#6f4b2d';
-              ctx.lineWidth = 3.2;
+              // Warm dark-brown outer ink outline on rails
+              ctx.strokeStyle = '#3b221a';
+              ctx.lineWidth = 5.2;
               ctx.beginPath();
               ctx.moveTo(x1, y1 - 8);
               ctx.lineTo(x2, y2 - 8);
               ctx.moveTo(x1, y1 - 3);
               ctx.lineTo(x2, y2 - 3);
               ctx.stroke();
-              ctx.strokeStyle = '#53351d';
-              ctx.lineWidth = 3.5;
+              // Inner painted timber rails
+              ctx.strokeStyle = '#8b5e34';
+              ctx.lineWidth = 2.8;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1 - 8);
+              ctx.lineTo(x2, y2 - 8);
+              ctx.moveTo(x1, y1 - 3);
+              ctx.lineTo(x2, y2 - 3);
+              ctx.stroke();
+              // Sunlit top rail edge highlight
+              ctx.strokeStyle = '#b68452';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1 - 8.7);
+              ctx.lineTo(x2, y2 - 8.7);
+              ctx.stroke();
+              // Hand-inked timber posts (outline then warm wood fill)
               for (const t of [0, 0.5, 1]) {
                 const px = x1 + (x2 - x1) * t;
                 const py = y1 + (y2 - y1) * t;
+                ctx.strokeStyle = '#3b221a';
+                ctx.lineWidth = 5.8;
                 ctx.beginPath();
                 ctx.moveTo(px, py + 1);
                 ctx.lineTo(px, py - 11);
+                ctx.stroke();
+                ctx.strokeStyle = '#6b4423';
+                ctx.lineWidth = 3.2;
+                ctx.beginPath();
+                ctx.moveTo(px, py + 0.5);
+                ctx.lineTo(px, py - 10.5);
                 ctx.stroke();
               }
               ctx.restore();
@@ -1219,10 +1105,7 @@ export default function CozyDepotCanvas({
             if (isMovingOrig) ctx.globalAlpha = 0.35;
             if (popScale !== 1) ctx.scale(popScale, popScale);
 
-            if (p.type === 'decor_garden') {
-              drawCozyGarden(ctx, pal.duskGlow, 1);
-              lanternPoints.push({ wx: wx + 24, wy: wy - 54, r: 64 });
-            } else if (spr && spr.width && spr.height) {
+            if (spr && spr.width && spr.height) {
               const dw = spec.w ? spec.w : (spec.h * (spr.width / spr.height));
               const dh = spec.h ? spec.h : (spec.w * (spr.height / spr.width));
 
@@ -1265,46 +1148,6 @@ export default function CozyDepotCanvas({
               ctx.fill();
             }
             ctx.restore();
-          },
-        });
-      }
-
-      // Cozy strolling yard staff
-      const ownedArr = [...ownedSet];
-      for (const s of staffRef.current) {
-        s.wait -= dt;
-        const dist = Math.hypot(s.tx - s.gx, s.ty - s.gy);
-        if (dist < 0.06) {
-          if (s.wait <= 0 && ownedArr.length > 1) {
-            const pick = parseTileKey(ownedArr[Math.floor(Math.random() * ownedArr.length)]);
-            s.tx = pick.x + (Math.random() - 0.5) * 0.35;
-            s.ty = pick.y + (Math.random() - 0.5) * 0.35;
-            s.wait = 1.6 + Math.random() * 2.5;
-          }
-        } else {
-          const step = Math.min(dist, dt * 0.62);
-          s.gx += ((s.tx - s.gx) / dist) * step;
-          s.gy += ((s.ty - s.gy) / dist) * step;
-        }
-        renderables.push({
-          depth: s.gx + s.gy + 0.05,
-          draw: () => {
-            const { wx, wy } = isoToWorld(s.gx, s.gy);
-            const hop = dist >= 0.06 ? Math.abs(Math.sin(ts * 0.011 + s.phase)) * 3 : 0;
-            ctx.fillStyle = 'rgba(20, 16, 12, 0.25)';
-            ctx.beginPath();
-            ctx.ellipse(wx, wy + 2, 5, 2.5, 0, 0, Math.PI * 2);
-            ctx.fill();
-            // Body
-            ctx.fillStyle = s.jacket;
-            ctx.beginPath();
-            ctx.roundRect(wx - 3.5, wy - 13 - hop, 7, 10, 2);
-            ctx.fill();
-            // Head
-            ctx.fillStyle = '#f5d0a9';
-            ctx.beginPath();
-            ctx.arc(wx, wy - 16 - hop, 3.2, 0, Math.PI * 2);
-            ctx.fill();
           },
         });
       }
@@ -1497,11 +1340,6 @@ export default function CozyDepotCanvas({
             facing: tool.facing || 'SE',
             alpha: valid ? 0.85 : 0.45,
           });
-        } else if (tool.key === 'decor_garden') {
-          ctx.save();
-          ctx.translate(wx, wy);
-          drawCozyGarden(ctx, pal.duskGlow, valid ? 0.78 : 0.45);
-          ctx.restore();
         } else if (tool.key && tool.key !== 'road') {
           const sprKey = getSpriteForPlacement(tool.key, st?.era || 1);
           const spr = spritesRef.current[sprKey];
