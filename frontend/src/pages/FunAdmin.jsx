@@ -29,6 +29,7 @@ const LetterboxSandbox = lazy(() => import('../components/LetterboxPanel').then(
 const PipesSandbox = lazy(() => import('../components/PipesPanel').then((m) => ({ default: m.PipesSandbox })));
 const StackWalkSandbox = lazy(() => import('../components/StackWalkPanel').then((m) => ({ default: m.StackWalkSandbox })));
 const CoachDepotSandbox = lazy(() => import('../components/CoachDepotPanel').then((m) => ({ default: m.CoachDepotSandbox })));
+const CozyDepotSandbox = lazy(() => import('../components/CozyDepotPanel').then((m) => ({ default: m.CozyDepotSandbox })));
 const CoachCapitalistSandbox = lazy(() => import('../components/CoachCapitalistPanel').then((m) => ({ default: m.CoachCapitalistSandbox })));
 const CasefileSandbox = lazy(() => import('../components/CasefilePanel').then((m) => ({ default: m.CasefileSandbox })));
 const ToolboxKickSandbox = lazy(() => import('../components/ToolboxKickPanel').then((m) => ({ default: m.ToolboxKickSandbox })));
@@ -392,6 +393,7 @@ const DEV_SANDBOX_TABS = [
   { id: 'pipes', label: 'Pipes' },
   { id: 'stackwalk', label: "O Dell's Amazon Run" },
   { id: 'coachdepot', label: 'Coach Depot' },
+  { id: 'cozydepot', label: 'Coach Depot v2 (Cozy)' },
   { id: 'coachcapitalist', label: 'Coach Capitalist' },
   { id: 'casefile', label: 'Casefile' },
   { id: 'toolboxkick', label: 'Little Dicks Toolbox' },
@@ -1523,7 +1525,7 @@ export default function FunAdmin() {
 
   return (
     <div className="min-h-screen bg-cl-base text-cl-fg">
-      <div className={`${tab === 'geoguessr' || tab === 'nonograms' || tab === 'casefile' || tab === 'wanted' || tab === 'pigmentpour' || tab === 'dragrace' ? 'max-w-6xl' : tab === 'coachdepot' || tab === 'coachcapitalist' || tab === 'toolboxkick' || tab === 'toolboxkick-halloween' || tab === 'toolboxkick-christmas' || tab === 'countryholes' || tab === 'coachpark' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-8 py-6 space-y-5`}>
+      <div className={`${tab === 'geoguessr' || tab === 'nonograms' || tab === 'casefile' || tab === 'wanted' || tab === 'pigmentpour' || tab === 'dragrace' ? 'max-w-6xl' : tab === 'coachdepot' || tab === 'cozydepot' || tab === 'coachcapitalist' || tab === 'toolboxkick' || tab === 'toolboxkick-halloween' || tab === 'toolboxkick-christmas' || tab === 'countryholes' || tab === 'coachpark' ? 'max-w-7xl' : 'max-w-4xl'} mx-auto px-4 sm:px-8 py-6 space-y-5`}>
         <div>
           <button
             type="button"
@@ -1710,6 +1712,7 @@ export default function FunAdmin() {
           {tab === 'pipes' && <PipesSandbox />}
           {tab === 'stackwalk' && <StackWalkSandbox />}
           {tab === 'coachdepot' && <CoachDepotSandbox />}
+          {tab === 'cozydepot' && <CozyDepotSandbox />}
           {tab === 'coachcapitalist' && <CoachCapitalistSandbox />}
           {tab === 'casefile' && <CasefileSandbox />}
           {tab === 'toolboxkick' && <ToolboxKickSandbox />}
