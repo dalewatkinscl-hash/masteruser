@@ -20,12 +20,26 @@ export const TILE_W = 128;
 export const TILE_H = 64;
 const HW = TILE_W / 2;
 const HH = TILE_H / 2;
+const ISO_ANGLE = Math.atan2(1, 2);
 
 function isoToWorld(gx, gy) {
   return {
     wx: (gx - gy) * HW,
     wy: (gx + gy) * HH,
   };
+}
+
+function drawIsoQuad(ctx, x0, y0, x1, y1) {
+  const p0 = isoToWorld(x0, y0);
+  const p1 = isoToWorld(x1, y0);
+  const p2 = isoToWorld(x1, y1);
+  const p3 = isoToWorld(x0, y1);
+  ctx.beginPath();
+  ctx.moveTo(p0.wx, p0.wy);
+  ctx.lineTo(p1.wx, p1.wy);
+  ctx.lineTo(p2.wx, p2.wy);
+  ctx.lineTo(p3.wx, p3.wy);
+  ctx.closePath();
 }
 
 function worldToIso(wx, wy) {
@@ -114,18 +128,18 @@ const YARD_THEMES = {
 };
 
 const SPRITE_DRAW_SIZES = {
-  hq_age1: { w: 146, offsetY: 16 },
-  hq_age2: { w: 162, offsetY: 18 },
-  hq_age3: { w: 176, offsetY: 20 },
-  workshop: { w: 152, offsetY: 16 },
-  fuel: { w: 148, offsetY: 14 },
-  canteen: { w: 132, offsetY: 14 },
-  decor_gate: { w: 136, offsetY: 10 },
-  tree_oak: { h: 128, offsetY: 12 },
-  tree_autumn: { h: 126, offsetY: 12 },
-  coach_red: { w: 94, offsetY: 4 },
-  coach_green: { w: 102, offsetY: 4 },
-  coach_ev: { w: 108, offsetY: 4 },
+  hq_age1: { w: 146, offsetY: 28 },
+  hq_age2: { w: 162, offsetY: 28 },
+  hq_age3: { w: 176, offsetY: 30 },
+  workshop: { w: 152, offsetY: 28 },
+  fuel: { w: 148, offsetY: 28 },
+  canteen: { w: 132, offsetY: 26 },
+  decor_gate: { w: 136, offsetY: 24 },
+  tree_oak: { h: 128, offsetY: 18 },
+  tree_autumn: { h: 126, offsetY: 18 },
+  coach_red: { w: 98, offsetY: 22 },
+  coach_green: { w: 102, offsetY: 22 },
+  coach_ev: { w: 108, offsetY: 24 },
 };
 
 /** Hand-inked cozy British courtyard flowerbed, oak bench & Victorian lamp matching our sprite palette. */
@@ -246,25 +260,57 @@ function drawCozyGarden(ctx, duskGlow = 0, alpha = 1) {
   ctx.restore();
 }
 
-/** Build a smooth waypoint path from a bay to the country highway via the gate. */
-function buildDriveOutPath(bay) {
+/** Build a smooth waypoint path from a bay to the country highway via the gate (BFS over roadSet). */
+function buildDriveOutPath(bay, roadSet = new Set()) {
   const bx = bay?.x ?? 3;
   const by = bay?.y ?? 5;
-  const pts = [{ gx: bx, gy: by }];
-  if (Math.abs(by - GATE_TILE.y) > 0.1 || Math.abs(bx - GATE_TILE.x) > 0.1) {
-    // Move through row 5 toward gate column, then straight out through gate
-    if (by < GATE_TILE.y - 0.1) {
-      pts.push({ gx: bx, gy: Math.min(GATE_TILE.y - 0.95, by + 0.5) });
-      pts.push({ gx: GATE_TILE.x, gy: Math.max(by, GATE_TILE.y - 1) });
-    } else if (by > GATE_TILE.y + 0.1) {
-      pts.push({ gx: bx, gy: GATE_TILE.y });
+  const startKey = tileKey(bx, by);
+  const goalKey = tileKey(GATE_TILE.x, GATE_TILE.y);
+
+  // BFS from bay -> adjacent road tiles -> GATE_TILE
+  let path = null;
+  if (startKey === goalKey) {
+    path = [{ gx: bx, gy: by }];
+  } else {
+    const queue = [[{ gx: bx, gy: by }]];
+    const visited = new Set([startKey]);
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (queue.length) {
+      const cur = queue.shift();
+      const head = cur[cur.length - 1];
+      for (const [dx, dy] of dirs) {
+        const nx = head.gx + dx;
+        const ny = head.gy + dy;
+        const nk = tileKey(nx, ny);
+        if (visited.has(nk)) continue;
+        if (nk === goalKey) {
+          path = [...cur, { gx: nx, gy: ny }];
+          queue.length = 0;
+          break;
+        }
+        if (roadSet.has(nk)) {
+          visited.add(nk);
+          queue.push([...cur, { gx: nx, gy: ny }]);
+        }
+      }
     }
-    pts.push({ gx: GATE_TILE.x, gy: GATE_TILE.y });
   }
-  pts.push({ gx: GATE_TILE.x, gy: GATE_TILE.y + 1.4 });
-  pts.push({ gx: GATE_TILE.x, gy: GATE_TILE.y + 3.4 });
-  pts.push({ gx: GATE_TILE.x, gy: GATE_TILE.y + 6.2 });
-  return pts;
+
+  // Fallback L-path if the bay isn't connected to the gate by road tiles yet
+  if (!path) {
+    path = [{ gx: bx, gy: by }];
+    if (by < GATE_TILE.y) {
+      path.push({ gx: bx, gy: Math.min(GATE_TILE.y - 1, by) });
+      path.push({ gx: GATE_TILE.x, gy: Math.max(by, GATE_TILE.y - 1) });
+    } else if (by > GATE_TILE.y) {
+      path.push({ gx: bx, gy: GATE_TILE.y });
+    }
+    path.push({ gx: GATE_TILE.x, gy: GATE_TILE.y });
+  }
+
+  path.push({ gx: GATE_TILE.x, gy: GATE_TILE.y + 1 });
+  path.push({ gx: GATE_TILE.x, gy: GRID_SIZE + 0.8 });
+  return path;
 }
 
 function getPlacementDrawSpec(key, era) {
@@ -831,104 +877,100 @@ export default function CozyDepotCanvas({
         }
       }
 
-      // 4. Country highway approach lane leading straight into the Depot Gate!
-      const highwayTiles = [];
+      // 4 & 5. Seamless polygon-projected isometric roads (yard roads + country highway approach)
+      const KERB = 0.39;
+      const ROAD = 0.33;
+      const EPS = 0.008;
+      const allRoadSet = new Set(roadSet);
       for (let gy = GATE_TILE.y + 1; gy < GRID_SIZE; gy += 1) {
-        highwayTiles.push({ gx: GATE_TILE.x, gy });
+        allRoadSet.add(tileKey(GATE_TILE.x, gy));
       }
-      for (const ht of highwayTiles) {
-        const { wx, wy } = isoToWorld(ht.gx, ht.gy);
-        // Wide country lane asphalt ribbon aligned to GY axis (NW <-> SE)
-        ctx.save();
-        drawDiamond(ctx, wx, wy, HW, HH);
-        ctx.clip();
-        ctx.strokeStyle = '#616972';
-        ctx.lineWidth = 52;
-        ctx.lineCap = 'butt';
-        const a = isoToWorld(ht.gx, ht.gy - 0.55);
-        const b = isoToWorld(ht.gx, ht.gy + 0.55);
-        ctx.beginPath();
-        ctx.moveTo(a.wx, a.wy);
-        ctx.lineTo(b.wx, b.wy);
-        ctx.stroke();
-
-        // Warm pale kerbs
-        ctx.strokeStyle = '#dcd4c4';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(a.wx + 20, a.wy + 10);
-        ctx.lineTo(b.wx + 20, b.wy + 10);
-        ctx.moveTo(a.wx - 20, a.wy - 10);
-        ctx.lineTo(b.wx - 20, b.wy - 10);
-        ctx.stroke();
-
-        // Crisp cream dashed centerline
-        ctx.strokeStyle = 'rgba(255, 248, 220, 0.8)';
-        ctx.lineWidth = 2.4;
-        ctx.setLineDash([10, 10]);
-        ctx.beginPath();
-        ctx.moveTo(a.wx, a.wy);
-        ctx.lineTo(b.wx, b.wy);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
-      }
-
-      // 5. Auto-tiled yard roads inside owned yard
       const connectsRoad = (nx, ny) => {
-        if (nx === GATE_TILE.x && ny === GATE_TILE.y + 1) return true;
         const k = tileKey(nx, ny);
-        return roadSet.has(k) || bayMap.has(k);
+        return allRoadSet.has(k) || bayMap.has(k);
       };
-      for (const tk of roadSet) {
-        const { x: gx, y: gy } = parseTileKey(tk);
-        const { wx, wy } = isoToWorld(gx, gy);
-        const nE = connectsRoad(gx + 1, gy);
-        const nW = connectsRoad(gx - 1, gy);
-        const nS = connectsRoad(gx, gy + 1);
-        const nN = connectsRoad(gx, gy - 1);
+      const isRoadTile = (nx, ny) => allRoadSet.has(tileKey(nx, ny));
+      const allRoadCoords = [...allRoadSet].map(parseTileKey);
 
-        ctx.save();
-        drawDiamond(ctx, wx, wy);
-        ctx.clip();
-        // Smooth dark slate road pad
-        const drawArm = (dx, dy) => {
-          const end = isoToWorld(gx + dx * 0.55, gy + dy * 0.55);
-          ctx.strokeStyle = '#5c646e';
-          ctx.lineWidth = 48;
-          ctx.lineCap = 'round';
+      const drawRoadLayer = (halfW, fill, stroke = null) => {
+        ctx.fillStyle = fill;
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.4;
+        }
+        for (const { x: gx, y: gy } of allRoadCoords) {
+          // Center hub quad
+          drawIsoQuad(ctx, gx - halfW, gy - halfW, gx + halfW, gy + halfW);
+          ctx.fill();
+          if (stroke) ctx.stroke();
+
+          // Seamless arms flush to tile boundaries (+eps prevents AA hairlines)
+          if (connectsRoad(gx + 1, gy)) {
+            drawIsoQuad(ctx, gx + halfW - EPS, gy - halfW, gx + 0.5 + EPS, gy + halfW);
+            ctx.fill();
+          }
+          if (connectsRoad(gx - 1, gy)) {
+            drawIsoQuad(ctx, gx - 0.5 - EPS, gy - halfW, gx - halfW + EPS, gy + halfW);
+            ctx.fill();
+          }
+          if (connectsRoad(gx, gy + 1) || (gx === GATE_TILE.x && gy === GRID_SIZE - 1)) {
+            drawIsoQuad(ctx, gx - halfW, gy + halfW - EPS, gx + halfW, gy + 0.5 + EPS);
+            ctx.fill();
+          }
+          if (connectsRoad(gx, gy - 1)) {
+            drawIsoQuad(ctx, gx - halfW, gy - 0.5 - EPS, gx + halfW, gy - halfW + EPS);
+            ctx.fill();
+          }
+        }
+        // Smooth tarmac entry apron connecting each parking bay into adjacent roads
+        for (const p of bayMap.values()) {
+          const { x: gx, y: gy } = p;
+          if (isRoadTile(gx + 1, gy)) {
+            drawIsoQuad(ctx, gx + 0.25, gy - halfW, gx + 0.5 + EPS, gy + halfW);
+            ctx.fill();
+          }
+          if (isRoadTile(gx - 1, gy)) {
+            drawIsoQuad(ctx, gx - 0.5 - EPS, gy - halfW, gx - 0.25, gy + halfW);
+            ctx.fill();
+          }
+          if (isRoadTile(gx, gy + 1)) {
+            drawIsoQuad(ctx, gx - halfW, gy + 0.25, gx + halfW, gy + 0.5 + EPS);
+            ctx.fill();
+          }
+          if (isRoadTile(gx, gy - 1)) {
+            drawIsoQuad(ctx, gx - halfW, gy - 0.5 - EPS, gx + halfW, gy - 0.25);
+            ctx.fill();
+          }
+        }
+      };
+
+      // Pass 1: Warm sandstone kerb border
+      drawRoadLayer(KERB, '#dfd6c3', 'rgba(138, 124, 98, 0.35)');
+      // Pass 2: Rich smooth slate tarmac
+      drawRoadLayer(ROAD, '#58606a');
+
+      // Pass 3: Crisp cream dashed centerlines (road-to-road arms + highway exit)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 248, 224, 0.8)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([7, 7]);
+      for (const { x: gx, y: gy } of allRoadCoords) {
+        const c = isoToWorld(gx, gy);
+        const drawCenterMark = (dx, dy) => {
+          const e = isoToWorld(gx + dx * 0.5, gy + dy * 0.5);
           ctx.beginPath();
-          ctx.moveTo(wx, wy);
-          ctx.lineTo(end.wx, end.wy);
+          ctx.moveTo(c.wx, c.wy);
+          ctx.lineTo(e.wx, e.wy);
           ctx.stroke();
         };
-        if (nE) drawArm(1, 0);
-        if (nW) drawArm(-1, 0);
-        if (nS) drawArm(0, 1);
-        if (nN) drawArm(0, -1);
-        // Center hub so isolated roads look neat too
-        ctx.fillStyle = '#5c646e';
-        drawDiamond(ctx, wx, wy, HW * 0.56, HH * 0.56);
-        ctx.fill();
-
-        // Dashed cream markings
-        ctx.strokeStyle = 'rgba(255, 246, 214, 0.72)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([7, 7]);
-        const drawLine = (dx, dy) => {
-          const end = isoToWorld(gx + dx * 0.52, gy + dy * 0.52);
-          ctx.beginPath();
-          ctx.moveTo(wx, wy);
-          ctx.lineTo(end.wx, end.wy);
-          ctx.stroke();
-        };
-        if (nE) drawLine(1, 0);
-        if (nW) drawLine(-1, 0);
-        if (nS) drawLine(0, 1);
-        if (nN) drawLine(0, -1);
-        ctx.setLineDash([]);
-        ctx.restore();
+        if (isRoadTile(gx + 1, gy)) drawCenterMark(1, 0);
+        if (isRoadTile(gx - 1, gy)) drawCenterMark(-1, 0);
+        if (isRoadTile(gx, gy + 1) || (gx === GATE_TILE.x && gy === GRID_SIZE - 1)) drawCenterMark(0, 1);
+        if (isRoadTile(gx, gy - 1)) drawCenterMark(0, -1);
       }
+      ctx.setLineDash([]);
+      ctx.restore();
 
       // 6. Painted Parking Bays (flat ground layer, numbered cleanly)
       let bayIdx = 0;
@@ -962,15 +1004,15 @@ export default function CozyDepotCanvas({
         ctx.restore();
       }
 
-      // 7. Cozy timber/hedge perimeter fence around owned yard (open at gate exit!)
+      // 7. Cozy timber/hedge perimeter fence around owned yard (exact edges, open at gate exit!)
       const fenceEdges = [];
       for (const tk of ownedSet) {
         const { x: gx, y: gy } = parseTileKey(tk);
-        if (!ownedSet.has(tileKey(gx, gy - 1))) fenceEdges.push({ gx, gy, side: 'NW' });
-        if (!ownedSet.has(tileKey(gx - 1, gy))) fenceEdges.push({ gx, gy, side: 'NE' });
-        if (!ownedSet.has(tileKey(gx + 1, gy))) fenceEdges.push({ gx, gy, side: 'SW' });
+        if (!ownedSet.has(tileKey(gx - 1, gy))) fenceEdges.push({ gx, gy, side: 'NW' });
+        if (!ownedSet.has(tileKey(gx, gy - 1))) fenceEdges.push({ gx, gy, side: 'NE' });
+        if (!ownedSet.has(tileKey(gx + 1, gy))) fenceEdges.push({ gx, gy, side: 'SE' });
         if (!ownedSet.has(tileKey(gx, gy + 1)) && !(gx === GATE_TILE.x && gy === GATE_TILE.y)) {
-          fenceEdges.push({ gx, gy, side: 'SE' });
+          fenceEdges.push({ gx, gy, side: 'SW' });
         }
       }
       ctx.lineCap = 'round';
@@ -979,8 +1021,8 @@ export default function CozyDepotCanvas({
         let x1; let y1; let x2; let y2;
         if (fe.side === 'NW') { x1 = wx - HW; y1 = wy; x2 = wx; y2 = wy - HH; }
         else if (fe.side === 'NE') { x1 = wx; y1 = wy - HH; x2 = wx + HW; y2 = wy; }
-        else if (fe.side === 'SW') { x1 = wx - HW; y1 = wy; x2 = wx; y2 = wy + HH; }
-        else { x1 = wx; y1 = wy + HH; x2 = wx + HW; y2 = wy; }
+        else if (fe.side === 'SE') { x1 = wx + HW; y1 = wy; x2 = wx; y2 = wy + HH; }
+        else { x1 = wx; y1 = wy + HH; x2 = wx - HW; y2 = wy; }
         // Cozy timber fence rails
         ctx.strokeStyle = '#6f4b2d';
         ctx.lineWidth = 3.2;
@@ -1007,12 +1049,12 @@ export default function CozyDepotCanvas({
       const renderables = [];
       const lanternPoints = [];
 
-      // Iconic Country Lion Entrance Gate right at SE edge of GATE_TILE
+      // Iconic Country Lion Entrance Gate right at SW edge of GATE_TILE
       renderables.push({
         depth: GATE_TILE.x + GATE_TILE.y + 0.58,
         draw: () => {
           const spr = spritesRef.current.decor_gate;
-          const { wx, wy } = isoToWorld(GATE_TILE.x, GATE_TILE.y + 0.45);
+          const { wx, wy } = isoToWorld(GATE_TILE.x, GATE_TILE.y + 0.5);
           if (spr && spr.width) {
             const spec = SPRITE_DRAW_SIZES.decor_gate;
             const dw = spec.w;
@@ -1212,7 +1254,7 @@ export default function CozyDepotCanvas({
         let driveAlpha = 1;
 
         if (anim && (c.status === 'driving_out' || c.status === 'driving_in')) {
-          const pts = buildDriveOutPath(bay);
+          const pts = buildDriveOutPath(bay, roadSet);
           const rawT = Math.min(1, (ts - anim.startedAt) / anim.durationMs);
           const t = anim.kind === 'in' ? 1 - rawT : rawT;
           const sampled = samplePolyline(pts, t);
@@ -1243,12 +1285,18 @@ export default function CozyDepotCanvas({
             if (spr && spr.width && spr.height) {
               const dw = spec.w;
               const dh = (spr.height / spr.width) * dw;
-              // Soft coach contact shadow
-              ctx.fillStyle = 'rgba(20, 18, 16, 0.3)';
-              ctx.beginPath();
-              ctx.ellipse(0, 4, dw * 0.42, 12, 0, 0, Math.PI * 2);
-              ctx.fill();
+              // Isometric tyre-hugging dual contact shadow inside flip transform
               if (flipX) ctx.scale(-1, 1);
+              const shX = -dw * 0.05;
+              const shY = -dh * 0.19 + spec.offsetY;
+              ctx.fillStyle = 'rgba(18, 16, 14, 0.36)';
+              ctx.beginPath();
+              ctx.ellipse(shX, shY + 1, dw * 0.45, 11, ISO_ANGLE, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = 'rgba(12, 11, 10, 0.32)';
+              ctx.beginPath();
+              ctx.ellipse(shX, shY, dw * 0.38, 7.5, ISO_ANGLE, 0, Math.PI * 2);
+              ctx.fill();
               ctx.drawImage(spr, -dw / 2, -dh + spec.offsetY, dw, dh);
               if (c.polished) {
                 // Sparkle glint on polished coaches
