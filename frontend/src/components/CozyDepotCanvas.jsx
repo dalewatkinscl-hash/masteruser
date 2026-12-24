@@ -353,6 +353,113 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+/** Directional 4-way isometric parking bay (open entry faces `facing`, wheel-stop bumper at rear). */
+function drawParkingBay(ctx, gx, gy, {
+  facing = 'SE',
+  bayNum = null,
+  selected = false,
+  alpha = 1,
+} = {}) {
+  const axes = {
+    SE: { fx: 1, fy: 0, sx: 0, sy: 1 },
+    NW: { fx: -1, fy: 0, sx: 0, sy: 1 },
+    SW: { fx: 0, fy: 1, sx: 1, sy: 0 },
+    NE: { fx: 0, fy: -1, sx: 1, sy: 0 },
+  };
+  const a = axes[facing] || axes.SE;
+  const pt = (u, v) => isoToWorld(gx + a.fx * u + a.sx * v, gy + a.fy * u + a.sy * v);
+
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+
+  // Slate tarmac bay pad
+  drawIsoQuad(ctx, gx - 0.41, gy - 0.41, gx + 0.41, gy + 0.41);
+  ctx.fillStyle = '#4e555e';
+  ctx.fill();
+  if (selected) {
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Solid 3-sided cream stall border (open at the +u entry side)
+  const p0 = pt(0.38, -0.38);
+  const p1 = pt(-0.38, -0.38);
+  const p2 = pt(-0.38, 0.38);
+  const p3 = pt(0.38, 0.38);
+  ctx.strokeStyle = selected ? '#fef08a' : '#f8f2df';
+  ctx.lineWidth = 2.1;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(p0.wx, p0.wy);
+  ctx.lineTo(p1.wx, p1.wy);
+  ctx.lineTo(p2.wx, p2.wy);
+  ctx.lineTo(p3.wx, p3.wy);
+  ctx.stroke();
+
+  // Inner dashed amber guide lines along the 3 closed edges
+  const i0 = pt(0.32, -0.30);
+  const i1 = pt(-0.31, -0.30);
+  const i2 = pt(-0.31, 0.30);
+  const i3 = pt(0.32, 0.30);
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(i0.wx, i0.wy);
+  ctx.lineTo(i1.wx, i1.wy);
+  ctx.lineTo(i2.wx, i2.wy);
+  ctx.lineTo(i3.wx, i3.wy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Yellow & dark hazard wheel-stop bumper at rear (-u)
+  const bL = pt(-0.28, -0.22);
+  const bR = pt(-0.28, 0.22);
+  ctx.strokeStyle = '#1e242b';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(bL.wx, bL.wy);
+  ctx.lineTo(bR.wx, bR.wy);
+  ctx.stroke();
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 3.2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(bL.wx, bL.wy);
+  ctx.lineTo(bR.wx, bR.wy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Painted directional exit chevron pointing toward the open entry (+u)
+  const cL = pt(0.18, -0.13);
+  const cTip = pt(0.30, 0);
+  const cR = pt(0.18, 0.13);
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cL.wx, cL.wy);
+  ctx.lineTo(cTip.wx, cTip.wy);
+  ctx.lineTo(cR.wx, cR.wy);
+  ctx.stroke();
+
+  // Neat bay number near center-rear
+  if (bayNum != null) {
+    const nc = pt(-0.04, 0);
+    ctx.fillStyle = 'rgba(255, 249, 230, 0.78)';
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(bayNum).padStart(2, '0'), nc.wx, nc.wy);
+  }
+
+  ctx.restore();
+}
+
 export default function CozyDepotCanvas({
   state,
   activeTool = null, // { mode: 'build', key } | { mode: 'move', id, key } | { mode: 'expand' } | null
@@ -991,37 +1098,16 @@ export default function CozyDepotCanvas({
       ctx.setLineDash([]);
       ctx.restore();
 
-      // 6. Painted Parking Bays (flat ground layer, numbered cleanly)
+      // 6. Directional Painted Parking Bays (flat ground layer, numbered cleanly)
       let bayIdx = 0;
       for (const p of placements) {
         if (p.type !== 'bay') continue;
         bayIdx += 1;
-        const { wx, wy } = isoToWorld(p.x, p.y);
-        const isSel = selId === p.id;
-        ctx.save();
-        // Outer bay border (inset slightly so yellow lines stay clear of perimeter fence posts)
-        drawDiamond(ctx, wx, wy, HW - 8, HH - 4);
-        ctx.fillStyle = '#4e555e';
-        ctx.fill();
-        ctx.strokeStyle = isSel ? '#fbbf24' : '#f8f2df';
-        ctx.lineWidth = isSel ? 3 : 2;
-        ctx.stroke();
-
-        // Inner amber safety outline
-        drawDiamond(ctx, wx, wy, HW - 15, HH - 7.5);
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([6, 5]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Tiny neat bay number
-        ctx.fillStyle = 'rgba(255, 249, 230, 0.78)';
-        ctx.font = '800 11px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(bayIdx).padStart(2, '0'), wx, wy + 12);
-        ctx.restore();
+        drawParkingBay(ctx, p.x, p.y, {
+          facing: p.facing || 'SE',
+          bayNum: bayIdx,
+          selected: selId === p.id,
+        });
       }
 
       // 8. Build depth-sorted render queue (fences, buildings, decor, coaches, gate, strolling staff)
@@ -1406,12 +1492,17 @@ export default function CozyDepotCanvas({
         ctx.lineWidth = 2.6;
         ctx.stroke();
 
-        if (tool.key === 'decor_garden') {
+        if (tool.key === 'bay') {
+          drawParkingBay(ctx, hover.x, hover.y, {
+            facing: tool.facing || 'SE',
+            alpha: valid ? 0.85 : 0.45,
+          });
+        } else if (tool.key === 'decor_garden') {
           ctx.save();
           ctx.translate(wx, wy);
           drawCozyGarden(ctx, pal.duskGlow, valid ? 0.78 : 0.45);
           ctx.restore();
-        } else if (tool.key && tool.key !== 'road' && tool.key !== 'bay') {
+        } else if (tool.key && tool.key !== 'road') {
           const sprKey = getSpriteForPlacement(tool.key, st?.era || 1);
           const spr = spritesRef.current[sprKey];
           const spec = getPlacementDrawSpec(tool.key, st?.era || 1);

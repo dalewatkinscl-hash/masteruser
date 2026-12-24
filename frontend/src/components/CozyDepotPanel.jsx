@@ -100,34 +100,65 @@ export function CozyDepotSandbox() {
     saveDepotState(state);
   }, [state]);
 
-  // Rotate parked/ready coach through all 4 orientations (SE -> SW -> NW -> NE)
+  // Rotate parked/ready coach through all 4 orientations (SE -> SW -> NW -> NE) and sync its bay
   const handleRotateCoach = useCallback((coachId) => {
     playPlace();
-    setState((prev) => ({
-      ...prev,
-      coaches: prev.coaches.map((c) => {
-        if (c.id !== coachId) return c;
-        if (c.status !== 'idle' && c.status !== 'ready') return c;
-        return { ...c, facing: nextCoachFacing(c.facing) };
-      }),
-    }));
+    setState((prev) => {
+      const target = prev.coaches.find((c) => c.id === coachId);
+      if (!target || (target.status !== 'idle' && target.status !== 'ready')) return prev;
+      const nextFacing = nextCoachFacing(target.facing);
+      return {
+        ...prev,
+        coaches: prev.coaches.map((c) => (c.id === coachId ? { ...c, facing: nextFacing } : c)),
+        placements: prev.placements.map((p) => (
+          p.id === target.bayId && p.type === 'bay' ? { ...p, facing: nextFacing } : p
+        )),
+      };
+    });
   }, []);
 
-  // Esc cancels active build/move/expand tool; R rotates selected parked/ready coach
+  // Rotate parking bay through all 4 orientations (SE -> SW -> NW -> NE) and sync any parked coach inside
+  const handleRotateBay = useCallback((bayId) => {
+    playPlace();
+    setState((prev) => {
+      const bay = prev.placements.find((p) => p.id === bayId && p.type === 'bay');
+      if (!bay) return prev;
+      const nextFacing = nextCoachFacing(bay.facing);
+      return {
+        ...prev,
+        placements: prev.placements.map((p) => (p.id === bayId ? { ...p, facing: nextFacing } : p)),
+        coaches: prev.coaches.map((c) => (
+          c.bayId === bayId && (c.status === 'idle' || c.status === 'ready')
+            ? { ...c, facing: nextFacing }
+            : c
+        )),
+      };
+    });
+  }, []);
+
+  // Esc cancels active build/move/expand tool; R rotates bay tool, selected bay, or selected coach
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setActiveTool(null);
         setSelected(null);
-      } else if ((e.key === 'r' || e.key === 'R') && selected?.kind === 'coach') {
+      } else if (e.key === 'r' || e.key === 'R') {
         const tag = e.target?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        handleRotateCoach(selected.id);
+        if (activeTool?.key === 'bay') {
+          setActiveTool((prev) => (prev ? { ...prev, facing: nextCoachFacing(prev.facing) } : prev));
+          playPlace();
+        } else if (selected?.kind === 'placement') {
+          const p = state.placements.find((item) => item.id === selected.id);
+          if (p?.type === 'bay') handleRotateBay(p.id);
+        } else if (selected?.kind === 'coach') {
+          handleRotateCoach(selected.id);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, handleRotateCoach]);
+  }, [activeTool, selected, state.placements, handleRotateBay, handleRotateCoach]);
 
   // 250ms simulation loop for route timers & smooth transition to driving_in -> ready
   useEffect(() => {
@@ -393,7 +424,24 @@ export function CozyDepotSandbox() {
       playPlace();
       setState((prev) => ({
         ...prev,
-        placements: prev.placements.map((p) => (p.id === moving.id ? { ...p, x, y, placedAt: Date.now() } : p)),
+        placements: prev.placements.map((p) => (
+          p.id === moving.id
+            ? {
+              ...p,
+              x,
+              y,
+              ...(p.type === 'bay' ? { facing: activeTool.facing || p.facing || 'SE' } : {}),
+              placedAt: Date.now(),
+            }
+            : p
+        )),
+        coaches: moving.type === 'bay'
+          ? prev.coaches.map((c) => (
+            c.bayId === moving.id && (c.status === 'idle' || c.status === 'ready')
+              ? { ...c, facing: activeTool.facing || moving.facing || 'SE' }
+              : c
+          ))
+          : prev.coaches,
       }));
       setActiveTool(null);
       setSelected({ kind: 'placement', id: moving.id });
@@ -424,7 +472,14 @@ export function CozyDepotSandbox() {
         nextId: prev.nextId + 1,
         placements: [
           ...prev.placements,
-          { id: newId, type: activeTool.key, x, y, placedAt: Date.now() },
+          {
+            id: newId,
+            type: activeTool.key,
+            x,
+            y,
+            ...(activeTool.key === 'bay' ? { facing: activeTool.facing || 'SE' } : {}),
+            placedAt: Date.now(),
+          },
         ],
       }));
       fxQueueRef.current.push({
@@ -472,7 +527,7 @@ export function CozyDepotSandbox() {
           name,
           tierId,
           bayId: freeBay.id,
-          facing: 'SE',
+          facing: freeBay.facing || 'SE',
           status: 'idle',
           routeId: null,
           routeEndsAt: null,
@@ -811,6 +866,19 @@ export function CozyDepotSandbox() {
               {activeTool.mode === 'move' && `Move ${BUILDINGS[activeTool.key]?.name || 'item'} · click an open yard tile`}
               {activeTool.mode === 'build' && `Place ${BUILDINGS[activeTool.key]?.name || activeTool.key} · click an open yard tile`}
             </span>
+            {activeTool.key === 'bay' && (
+              <button
+                type="button"
+                onClick={() => {
+                  playPlace();
+                  setActiveTool((prev) => (prev ? { ...prev, facing: nextCoachFacing(prev.facing) } : prev));
+                }}
+                title="Rotate parking bay (R)"
+                className="px-2 py-0.5 rounded-full bg-amber-400/25 hover:bg-amber-400/40 text-amber-200 border border-amber-300/40 text-[10px] font-black"
+              >
+                ↻ {activeTool.facing || 'SE'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTool(null)}
@@ -857,12 +925,27 @@ export function CozyDepotSandbox() {
                   <p className="text-[11px] text-stone-600 mt-1 leading-snug">{def.blurb}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-stone-300/70">
+              <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-stone-300/70">
+                {selectedPlacement.type === 'bay' && (
+                  <button
+                    type="button"
+                    onClick={() => handleRotateBay(selectedPlacement.id)}
+                    title="Rotate parking bay (R) — SE / SW / NW / NE"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-xs font-bold transition"
+                  >
+                    ↻ {selectedPlacement.facing || 'SE'}
+                  </button>
+                )}
                 {def.movable && (
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTool({ mode: 'move', id: selectedPlacement.id, key: selectedPlacement.type });
+                      setActiveTool({
+                        mode: 'move',
+                        id: selectedPlacement.id,
+                        key: selectedPlacement.type,
+                        ...(selectedPlacement.type === 'bay' ? { facing: selectedPlacement.facing || 'SE' } : {}),
+                      });
                       setSelected(null);
                     }}
                     className="flex-1 py-1.5 rounded-lg bg-[#4a2f1e] hover:bg-[#3c2618] text-amber-100 text-xs font-bold transition"
@@ -1149,7 +1232,15 @@ export function CozyDepotSandbox() {
                         onClick={() => {
                           if (locked) return;
                           setSelected(null);
-                          setActiveTool(selectedTool ? null : { mode: 'build', key: def.key });
+                          setActiveTool(
+                            selectedTool
+                              ? null
+                              : {
+                                mode: 'build',
+                                key: def.key,
+                                ...(def.key === 'bay' ? { facing: 'SE' } : {}),
+                              },
+                          );
                         }}
                         className={`text-left rounded-xl p-2.5 border transition flex items-start gap-2.5 ${
                           selectedTool
