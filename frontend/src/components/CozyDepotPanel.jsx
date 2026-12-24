@@ -86,8 +86,57 @@ export function CozyDepotSandbox() {
   const [zoomNonce, setZoomNonce] = useState(null);
   const [toast, setToast] = useState('');
   const [tickNow, setTickNow] = useState(() => Date.now());
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
+  const rootRef = useRef(null);
   const fxQueueRef = useRef([]);
   const toastTimerRef = useRef(0);
+
+  const fsActive = isFullscreen || pseudoFullscreen;
+
+  // Sync with native browser fullscreen changes
+  useEffect(() => {
+    const onFsChange = () => {
+      const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      setIsFullscreen(active);
+      if (!active) setPseudoFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch {
+        setPseudoFullscreen(false);
+      }
+      return;
+    }
+    if (pseudoFullscreen) {
+      setPseudoFullscreen(false);
+      return;
+    }
+    const el = rootRef.current;
+    if (el && (el.requestFullscreen || el.webkitRequestFullscreen)) {
+      try {
+        if (el.requestFullscreen) await el.requestFullscreen();
+        else el.webkitRequestFullscreen();
+        return;
+      } catch {
+        setPseudoFullscreen(true);
+        return;
+      }
+    }
+    setPseudoFullscreen(true);
+  }, [pseudoFullscreen]);
 
   const flashToast = useCallback((msg) => {
     setToast(msg);
@@ -136,12 +185,16 @@ export function CozyDepotSandbox() {
     });
   }, []);
 
-  // Esc cancels active build/move/expand tool; R rotates bay tool, selected bay, or selected coach
+  // Esc cancels active build/move/expand tool (or exits pseudo-fullscreen); R rotates bay tool, selected bay, or selected coach
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setActiveTool(null);
-        setSelected(null);
+        if (activeTool || selected) {
+          setActiveTool(null);
+          setSelected(null);
+        } else if (pseudoFullscreen) {
+          setPseudoFullscreen(false);
+        }
       } else if (e.key === 'r' || e.key === 'R') {
         const tag = e.target?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -158,7 +211,7 @@ export function CozyDepotSandbox() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeTool, selected, state.placements, handleRotateBay, handleRotateCoach]);
+  }, [activeTool, selected, pseudoFullscreen, state.placements, handleRotateBay, handleRotateCoach]);
 
   // 250ms simulation loop for route timers & smooth transition to driving_in -> ready
   useEffect(() => {
@@ -649,9 +702,16 @@ export function CozyDepotSandbox() {
   const totalReadyFare = readyCoaches.reduce((acc, c) => acc + (Number(c.pendingFare) || 0), 0);
 
   return (
-    <div className="w-full rounded-2xl overflow-hidden border border-[#5c4028]/45 bg-[#f7f0e2] text-[#2f2218] shadow-[0_24px_60px_rgba(20,14,8,0.35)]">
+    <div
+      ref={rootRef}
+      className={`overflow-hidden bg-[#f7f0e2] text-[#2f2218] ${
+        fsActive
+          ? `${pseudoFullscreen ? 'fixed inset-0 z-50' : ''} flex flex-col h-screen w-screen rounded-none border-0`
+          : 'w-full rounded-2xl border border-[#5c4028]/45 shadow-[0_24px_60px_rgba(20,14,8,0.35)]'
+      }`}
+    >
       {/* Warm Storybook Top HUD Bar */}
-      <header className="px-4 py-2.5 bg-gradient-to-r from-[#3c2618] via-[#4a2f1e] to-[#3c2618] text-[#fbf5e8] flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#c8963e]/70">
+      <header className="shrink-0 px-4 py-2.5 bg-gradient-to-r from-[#3c2618] via-[#4a2f1e] to-[#3c2618] text-[#fbf5e8] flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#c8963e]/70">
         {/* Era Crest + Title + Level */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#b91c1c] to-[#7f1d1d] border-2 border-[#f3c669] flex flex-col items-center justify-center shrink-0 shadow-md">
@@ -760,6 +820,15 @@ export function CozyDepotSandbox() {
           >
             ⌖
           </button>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title={fsActive ? 'Exit fullscreen' : 'Fullscreen'}
+            aria-label={fsActive ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="px-2 py-1.5 rounded-lg bg-black/25 hover:bg-black/40 border border-white/10 text-xs font-bold leading-none"
+          >
+            {fsActive ? '⤡' : '⛶'}
+          </button>
           <div className="relative">
             <button
               type="button"
@@ -807,7 +876,11 @@ export function CozyDepotSandbox() {
       </header>
 
       {/* Main 60fps Isometric Diorama Canvas Stage */}
-      <div className="relative w-full h-[540px] sm:h-[600px] lg:h-[640px] bg-[#8ac067] overflow-hidden">
+      <div
+        className={`relative w-full bg-[#8ac067] overflow-hidden ${
+          fsActive ? 'flex-1 min-h-0' : 'h-[540px] sm:h-[600px] lg:h-[640px]'
+        }`}
+      >
         <CozyDepotCanvas
           state={state}
           activeTool={activeTool}
@@ -1067,7 +1140,7 @@ export function CozyDepotSandbox() {
       </div>
 
       {/* Clean 4-Tab Bottom Dock */}
-      <section className="bg-[#f7f0e2] border-t-2 border-[#c8963e]/60">
+      <section className={`shrink-0 bg-[#f7f0e2] border-t-2 border-[#c8963e]/60 ${fsActive ? 'max-h-[34vh] overflow-y-auto' : ''}`}>
         <div className="px-3 sm:px-4 pt-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#d9c9ab]">
           <nav className="flex gap-1 overflow-x-auto">
             {[
