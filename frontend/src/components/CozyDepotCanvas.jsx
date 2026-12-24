@@ -154,221 +154,12 @@ const SPRITE_DRAW_SIZES = {
   tree_oak: { h: 128, offsetY: 18 },
   tree_autumn: { h: 126, offsetY: 18 },
   coach_red: { w: 80, offsetX: -3, offsetY: 13 },
+  coach_red_nw: { w: 80, offsetX: -3, offsetY: 13 },
   coach_green: { w: 82, offsetX: -3, offsetY: 13 },
+  coach_green_nw: { w: 82, offsetX: -3, offsetY: 13 },
   coach_ev: { w: 86, offsetX: -3, offsetY: 14 },
+  coach_ev_nw: { w: 86, offsetX: -3, offsetY: 14 },
 };
-
-/**
- * Hand-inked 2:1 isometric rear-3/4 coach renderer facing NW (nose top-left, rear panel bottom-right).
- * Mirror with ctx.scale(-1, 1) to produce NE. Matches our 3 coach liveries, ink outlines & dusk tail lights.
- */
-function drawCoachRearNW(ctx, tierId, dw, offsetX, offsetY, duskGlow = 0) {
-  const isEv = tierId === 'ev';
-  const isGreen = tierId === 'heritage';
-
-  const palette = isGreen
-    ? {
-      body: '#22763a',
-      rear: '#195a2c',
-      roof: '#318e4b',
-      stripe: '#f0e2be',
-      stripeAccent: '#c9a646',
-    }
-    : isEv
-      ? {
-        body: '#b32b24',
-        rear: '#8f201a',
-        roof: '#f1dfb5',
-        upperBody: '#f1dfb5',
-        upperRear: '#e3cc98',
-        stripe: '#5b8a4e',
-        stripeAccent: '#f1dfb5',
-      }
-      : {
-        body: '#c1342a',
-        rear: '#9c2119',
-        roof: '#da4b3d',
-        stripe: '#f4e3bd',
-        stripeAccent: '#d4a644',
-      };
-
-  // Isometric box axes in local coords (origin = bay floor center, offset applied)
-  const ox = offsetX;
-  const oy = offsetY - 4;
-  // Length vector along NW (-gx, -gy)
-  const Lx = -dw * 0.62;
-  const Ly = -dw * 0.31;
-  // Width vector across rear panel (NE/SW axis)
-  const Wx = dw * 0.29;
-  const Wy = -dw * 0.145;
-  const H = isEv ? dw * 0.44 : dw * 0.31;
-
-  // Rear face bottom corners (facing bottom-right camera), centered cleanly inside bay diamond
-  const rbL = { x: ox + dw * 0.17, y: oy + dw * 0.01 };
-  const rbR = { x: rbL.x + Wx, y: rbL.y + Wy };
-  // Front-left bottom corner (pointing NW away)
-  const fbL = { x: rbL.x + Lx, y: rbL.y + Ly };
-
-  // Helper to get any height point
-  const up = (p, h) => ({ x: p.x, y: p.y - h });
-  const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-
-  const rtL = up(rbL, H);
-  const rtR = up(rbR, H);
-  const ftL = up(fbL, H);
-  const ftR = { x: ftL.x + Wx, y: ftL.y + Wy };
-
-  const poly = (pts, fill, stroke = '#3b221a', lw = 1.6) => {
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
-    ctx.closePath();
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
-    }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lw;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-    }
-  };
-
-  // Side flank (left face, pointing bottom-left toward camera)
-  poly([fbL, rbL, rtL, ftL], palette.body);
-
-  // Double-decker champagne upper half on side
-  if (isEv) {
-    poly([up(fbL, H * 0.48), up(rbL, H * 0.48), rtL, ftL], palette.upperBody, null);
-    // Emerald leaf accent stripe
-    poly([up(fbL, H * 0.45), up(rbL, H * 0.45), up(rbL, H * 0.54), up(fbL, H * 0.54)], palette.stripe, null);
-  } else {
-    // Flowing cream & gold swoosh along lower side
-    const s1 = up(lerp(fbL, rbL, 0.04), H * 0.46);
-    const s2 = up(lerp(fbL, rbL, 0.45), H * 0.34);
-    const s3 = up(lerp(fbL, rbL, 0.96), H * 0.28);
-    ctx.strokeStyle = palette.stripe;
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(s1.x, s1.y);
-    ctx.quadraticCurveTo(s2.x, s2.y, s3.x, s3.y);
-    ctx.stroke();
-    ctx.strokeStyle = palette.stripeAccent;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
-  }
-
-  // Panoramic side windows (lower/single deck)
-  const wBot = isEv ? H * 0.17 : H * 0.50;
-  const wTop = isEv ? H * 0.41 : H * 0.84;
-  poly([up(lerp(fbL, rbL, 0.06), wBot), up(lerp(fbL, rbL, 0.93), wBot), up(lerp(fbL, rbL, 0.93), wTop), up(lerp(fbL, rbL, 0.06), wTop)], '#323c46', '#261a14', 1.2);
-  // Subtle sky reflection stripes
-  ctx.strokeStyle = 'rgba(210, 232, 245, 0.32)';
-  ctx.lineWidth = 2;
-  for (const t of [0.22, 0.52, 0.78]) {
-    const a = up(lerp(fbL, rbL, t), wBot + 1.5);
-    const b = up(lerp(fbL, rbL, t + 0.09), wTop - 1.5);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-  }
-  // Upper deck panoramic side windows for EV double-decker
-  if (isEv) {
-    poly([up(lerp(fbL, rbL, 0.06), H * 0.58), up(lerp(fbL, rbL, 0.93), H * 0.58), up(lerp(fbL, rbL, 0.93), H * 0.87), up(lerp(fbL, rbL, 0.06), H * 0.87)], '#2c3a47', '#261a14', 1.2);
-  }
-
-  // Side outline refresh
-  poly([fbL, rbL, rtL, ftL], null, '#3b221a', 1.5);
-
-  // Side alloy wheels
-  for (const t of [0.25, 0.76]) {
-    const wc = lerp(fbL, rbL, t);
-    ctx.save();
-    ctx.translate(wc.x, wc.y + 0.5);
-    ctx.fillStyle = '#1f1e1d';
-    ctx.strokeStyle = '#141210';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, dw * 0.062, dw * 0.072, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, dw * 0.032, dw * 0.038, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Sculpted rear back panel (facing bottom-right)
-  poly([rbL, rbR, rtR, rtL], palette.rear, '#3b221a', 1.6);
-  if (isEv) {
-    poly([up(rbL, H * 0.48), up(rbR, H * 0.48), rtR, rtL], palette.upperRear, '#3b221a', 1.2);
-    // Upper rear sightseeing glass
-    poly([up(lerp(rbL, rbR, 0.14), H * 0.58), up(lerp(rbL, rbR, 0.86), H * 0.58), up(lerp(rbL, rbR, 0.86), H * 0.84), up(lerp(rbL, rbR, 0.14), H * 0.84)], '#2a3542', '#261a14', 1.1);
-  } else {
-    // Tinted rear window
-    poly([up(lerp(rbL, rbR, 0.14), H * 0.54), up(lerp(rbL, rbR, 0.86), H * 0.54), up(lerp(rbL, rbR, 0.86), H * 0.80), up(lerp(rbL, rbR, 0.14), H * 0.80)], '#2a3542', '#261a14', 1.1);
-    // Tiny cream stripe across mid rear
-    ctx.strokeStyle = palette.stripe;
-    ctx.lineWidth = 2;
-    const rsL = up(lerp(rbL, rbR, 0.06), H * 0.40);
-    const rsR = up(lerp(rbL, rbR, 0.94), H * 0.40);
-    ctx.beginPath();
-    ctx.moveTo(rsL.x, rsL.y);
-    ctx.lineTo(rsR.x, rsR.y);
-    ctx.stroke();
-  }
-
-  // Sunlit roof top
-  poly([ftL, rtL, rtR, ftR], palette.roof, '#3b221a', 1.5);
-  if (isEv) {
-    // Panoramic tinted glass roof skylight panels
-    poly([lerp(ftL, ftR, 0.16), lerp(rtL, rtR, 0.16), lerp(rtL, rtR, 0.84), lerp(ftL, ftR, 0.84)], '#334155', '#2a1d17', 1);
-  } else {
-    // Two tidy roof hatches
-    for (const t of [0.28, 0.66]) {
-      const p1 = lerp(lerp(ftL, rtL, t), lerp(ftR, rtR, t), 0.25);
-      const p2 = lerp(lerp(ftL, rtL, t), lerp(ftR, rtR, t), 0.75);
-      const p3 = lerp(lerp(ftL, rtL, t + 0.15), lerp(ftR, rtR, t + 0.15), 0.75);
-      const p4 = lerp(lerp(ftL, rtL, t + 0.15), lerp(ftR, rtR, t + 0.15), 0.25);
-      poly([p1, p2, p3, p4], 'rgba(255,255,255,0.16)', '#3b221a', 0.9);
-    }
-  }
-
-  // Rear dark chrome bumper
-  poly([up(rbL, 0), up(rbR, 0), up(rbR, H * 0.12), up(rbL, H * 0.12)], '#2f343a', '#1f1916', 1.1);
-
-  // Rear yellow UK number plate
-  const plL = up(lerp(rbL, rbR, 0.34), H * 0.18);
-  const plR = up(lerp(rbL, rbR, 0.66), H * 0.18);
-  const plTR = up(lerp(rbL, rbR, 0.66), H * 0.27);
-  const plTL = up(lerp(rbL, rbR, 0.34), H * 0.27);
-  poly([plL, plR, plTR, plTL], '#facc15', '#3b221a', 0.9);
-
-  // Glowing red horizontal LED tail-light clusters
-  const tlPairs = [
-    [0.06, 0.26],
-    [0.74, 0.94],
-  ];
-  for (const [t0, t1] of tlPairs) {
-    const a = up(lerp(rbL, rbR, t0), H * 0.24);
-    const b = up(lerp(rbL, rbR, t1), H * 0.24);
-    const c = up(lerp(rbL, rbR, t1), H * 0.31);
-    const d = up(lerp(rbL, rbR, t0), H * 0.31);
-    if (duskGlow > 0.1) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(239, 68, 68, 0.95)';
-      ctx.shadowBlur = 10 * duskGlow;
-      poly([a, b, c, d], '#ef4444', '#7f1d1d', 0.8);
-      ctx.restore();
-    } else {
-      poly([a, b, c, d], '#ef4444', '#7f1d1d', 0.8);
-    }
-  }
-}
 
 /** Hand-inked cozy British courtyard flowerbed, oak bench & Victorian lamp matching our sprite palette. */
 function drawCozyGarden(ctx, duskGlow = 0, alpha = 1) {
@@ -1443,8 +1234,6 @@ export default function CozyDepotCanvas({
         const bay = bayById.get(c.bayId);
         if (!bay) continue;
         const tier = COACH_TIERS[c.tierId] || COACH_TIERS.classic;
-        const spr = spritesRef.current[tier.sprite];
-        const spec = SPRITE_DRAW_SIZES[tier.sprite] || SPRITE_DRAW_SIZES.coach_red;
         const anim = coachAnimRef.current[c.id];
 
         if (c.status === 'on_route') {
@@ -1507,6 +1296,9 @@ export default function CozyDepotCanvas({
 
         const isRear = facing === 'NW' || facing === 'NE';
         const flipX = facing === 'SW' || facing === 'NE';
+        const sprKey = isRear ? (tier.spriteBack || tier.sprite) : tier.sprite;
+        const spr = spritesRef.current[sprKey] || spritesRef.current[tier.sprite];
+        const spec = SPRITE_DRAW_SIZES[sprKey] || SPRITE_DRAW_SIZES[tier.sprite] || SPRITE_DRAW_SIZES.coach_red;
 
         renderables.push({
           depth: drawGx + drawGy + 0.25,
@@ -1540,12 +1332,7 @@ export default function CozyDepotCanvas({
               ctx.beginPath();
               ctx.ellipse(shX, shY, dw * 0.33, 5.5, ISO_ANGLE, 0, Math.PI * 2);
               ctx.fill();
-
-              if (isRear) {
-                drawCoachRearNW(ctx, c.tierId, dw, ox, spec.offsetY, pal.duskGlow);
-              } else {
-                ctx.drawImage(spr, -dw / 2 + ox, -dh + spec.offsetY, dw, dh);
-              }
+              ctx.drawImage(spr, -dw / 2 + ox, -dh + spec.offsetY, dw, dh);
               if (c.polished) {
                 // Sparkle glint on polished coaches
                 const gl = 0.5 + 0.5 * Math.sin(ts * 0.005 + drawGx);

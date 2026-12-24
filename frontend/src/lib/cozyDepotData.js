@@ -11,7 +11,7 @@ export const INITIAL_HQ = { x: 4, y: 4 };
 export const MAX_CHARM_TIP_PCT = 40;
 
 export const SPRITE_BASE = '/cozy-depot/sprites';
-export const SPRITE_VER = 'v1';
+export const SPRITE_VER = 'v2';
 
 export const SPRITE_FILES = {
   hq_age1: 'hq_age1.png',
@@ -22,8 +22,11 @@ export const SPRITE_FILES = {
   canteen: 'canteen.png',
   decor_gate: 'decor_gate.png',
   coach_red: 'coach_red.png',
+  coach_red_nw: 'coach_red_nw.png',
   coach_green: 'coach_green.png',
+  coach_green_nw: 'coach_green_nw.png',
   coach_ev: 'coach_ev.png',
+  coach_ev_nw: 'coach_ev_nw.png',
   tree_oak: 'tree_oak.png',
   tree_autumn: 'tree_autumn.png',
 };
@@ -259,6 +262,7 @@ export const COACH_TIERS = {
     name: 'Country Lion Classic Coach',
     shortName: 'Classic Red',
     sprite: 'coach_red',
+    spriteBack: 'coach_red_nw',
     cost: 280,
     era: 1,
     fareMult: 1.0,
@@ -271,6 +275,7 @@ export const COACH_TIERS = {
     name: 'Heritage Green Country Tourer',
     shortName: 'Heritage Green',
     sprite: 'coach_green',
+    spriteBack: 'coach_green_nw',
     cost: 820,
     era: 2,
     fareMult: 1.65,
@@ -283,6 +288,7 @@ export const COACH_TIERS = {
     name: 'Flagship Royal Eco-Tourer',
     shortName: 'Eco-Tourer',
     sprite: 'coach_ev',
+    spriteBack: 'coach_ev_nw',
     cost: 2100,
     era: 3,
     fareMult: 2.6,
