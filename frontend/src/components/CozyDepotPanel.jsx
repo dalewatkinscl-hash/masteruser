@@ -21,6 +21,7 @@ import {
   isAdjacentToOwned,
   levelFromXp,
   loadDepotState,
+  nextCoachFacing,
   previewRoute,
   routeLockReason,
   saveDepotState,
@@ -99,7 +100,7 @@ export function CozyDepotSandbox() {
     saveDepotState(state);
   }, [state]);
 
-  // Rotate parked/ready coach between SE and SW facing
+  // Rotate parked/ready coach through all 4 orientations (SE -> SW -> NW -> NE)
   const handleRotateCoach = useCallback((coachId) => {
     playPlace();
     setState((prev) => ({
@@ -107,7 +108,7 @@ export function CozyDepotSandbox() {
       coaches: prev.coaches.map((c) => {
         if (c.id !== coachId) return c;
         if (c.status !== 'idle' && c.status !== 'ready') return c;
-        return { ...c, facing: c.facing === 'SW' ? 'SE' : 'SW' };
+        return { ...c, facing: nextCoachFacing(c.facing) };
       }),
     }));
   }, []);
@@ -940,10 +941,10 @@ export function CozyDepotSandbox() {
                     <button
                       type="button"
                       onClick={() => handleRotateCoach(selectedCoach.id)}
-                      title="Rotate coach (R)"
+                      title="Rotate coach (R) — SE / SW / NW / NE"
                       className="px-2.5 py-1.5 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-xs font-bold"
                     >
-                      ↻ {selectedCoach.facing === 'SW' ? 'SW' : 'SE'}
+                      ↻ {selectedCoach.facing || 'SE'}
                     </button>
                   </>
                 ) : selectedCoach.status === 'idle' ? (
@@ -958,10 +959,10 @@ export function CozyDepotSandbox() {
                     <button
                       type="button"
                       onClick={() => handleRotateCoach(selectedCoach.id)}
-                      title="Rotate coach (R)"
+                      title="Rotate coach (R) — SE / SW / NW / NE"
                       className="px-2.5 py-1.5 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-xs font-bold"
                     >
-                      ↻ {selectedCoach.facing === 'SW' ? 'SW' : 'SE'}
+                      ↻ {selectedCoach.facing || 'SE'}
                     </button>
                     {!selectedCoach.polished && (
                       <button
@@ -1245,7 +1246,7 @@ export function CozyDepotSandbox() {
                           <button
                             type="button"
                             onClick={() => handleRotateCoach(c.id)}
-                            title={`Rotate coach (now ${c.facing === 'SW' ? 'SW' : 'SE'})`}
+                            title={`Rotate coach (now ${c.facing || 'SE'})`}
                             className="px-2 py-1 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-[10px] font-black"
                           >
                             ↻

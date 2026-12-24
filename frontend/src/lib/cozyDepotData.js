@@ -293,6 +293,13 @@ export const COACH_TIERS = {
 
 export const COACH_ORDER = ['classic', 'heritage', 'ev'];
 
+export const COACH_FACINGS = ['SE', 'SW', 'NW', 'NE'];
+
+export function nextCoachFacing(cur) {
+  const idx = COACH_FACINGS.indexOf(cur || 'SE');
+  return COACH_FACINGS[(idx + 1) % COACH_FACINGS.length];
+}
+
 export const ROUTES = [
   {
     id: 'school_run',
