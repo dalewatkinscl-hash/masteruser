@@ -99,17 +99,34 @@ export function CozyDepotSandbox() {
     saveDepotState(state);
   }, [state]);
 
-  // Esc cancels active build/move/expand tool
+  // Rotate parked/ready coach between SE and SW facing
+  const handleRotateCoach = useCallback((coachId) => {
+    playPlace();
+    setState((prev) => ({
+      ...prev,
+      coaches: prev.coaches.map((c) => {
+        if (c.id !== coachId) return c;
+        if (c.status !== 'idle' && c.status !== 'ready') return c;
+        return { ...c, facing: c.facing === 'SW' ? 'SE' : 'SW' };
+      }),
+    }));
+  }, []);
+
+  // Esc cancels active build/move/expand tool; R rotates selected parked/ready coach
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setActiveTool(null);
         setSelected(null);
+      } else if ((e.key === 'r' || e.key === 'R') && selected?.kind === 'coach') {
+        const tag = e.target?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        handleRotateCoach(selected.id);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [selected, handleRotateCoach]);
 
   // 250ms simulation loop for route timers & smooth transition to driving_in -> ready
   useEffect(() => {
@@ -454,6 +471,7 @@ export function CozyDepotSandbox() {
           name,
           tierId,
           bayId: freeBay.id,
+          facing: 'SE',
           status: 'idle',
           routeId: null,
           routeEndsAt: null,
@@ -906,18 +924,28 @@ export function CozyDepotSandbox() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-stone-300/70">
+              <div className="flex flex-wrap items-center gap-2 mt-3 pt-2.5 border-t border-stone-300/70">
                 {selectedCoach.status === 'ready' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleCollectCoach(selectedCoach.id);
-                      setSelected(null);
-                    }}
-                    className="flex-1 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-black"
-                  >
-                    Collect {formatMoney(selectedCoach.pendingFare)}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCollectCoach(selectedCoach.id);
+                        setSelected(null);
+                      }}
+                      className="flex-1 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-black"
+                    >
+                      Collect {formatMoney(selectedCoach.pendingFare)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRotateCoach(selectedCoach.id)}
+                      title="Rotate coach (R)"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-xs font-bold"
+                    >
+                      ↻ {selectedCoach.facing === 'SW' ? 'SW' : 'SE'}
+                    </button>
+                  </>
                 ) : selectedCoach.status === 'idle' ? (
                   <>
                     <button
@@ -926,6 +954,14 @@ export function CozyDepotSandbox() {
                       className="flex-1 py-1.5 rounded-lg bg-[#991b1b] hover:bg-[#7f1d1d] text-amber-50 text-xs font-bold"
                     >
                       Send on Route
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRotateCoach(selectedCoach.id)}
+                      title="Rotate coach (R)"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-xs font-bold"
+                    >
+                      ↻ {selectedCoach.facing === 'SW' ? 'SW' : 'SE'}
                     </button>
                     {!selectedCoach.polished && (
                       <button
@@ -1205,6 +1241,16 @@ export function CozyDepotSandbox() {
                             {(c.status === 'on_route' || c.status === 'driving_out' || c.status === 'driving_in') && `En route · ${formatTimer(rem)}`}
                           </p>
                         </div>
+                        {(c.status === 'idle' || c.status === 'ready') && (
+                          <button
+                            type="button"
+                            onClick={() => handleRotateCoach(c.id)}
+                            title={`Rotate coach (now ${c.facing === 'SW' ? 'SW' : 'SE'})`}
+                            className="px-2 py-1 rounded-lg bg-[#efe5d0] hover:bg-[#e5d5b6] text-[#3c2618] border border-[#d4be96] text-[10px] font-black"
+                          >
+                            ↻
+                          </button>
+                        )}
                         {c.status === 'ready' && (
                           <button
                             type="button"

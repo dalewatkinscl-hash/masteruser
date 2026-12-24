@@ -63,23 +63,39 @@ function hash2d(x, y) {
   return n - Math.floor(n);
 }
 
-/** Smoothly interpolate between an array of {gx, gy} waypoints. */
+/** Smoothly interpolate between an array of {gx, gy} waypoints at constant arc-length speed. */
 function samplePolyline(pts, t) {
   if (!pts.length) return { gx: 0, gy: 0, dx: 1, dy: 0 };
   if (pts.length === 1) return { ...pts[0], dx: 1, dy: 0 };
   const clamped = Math.max(0, Math.min(1, t));
-  const totalSegs = pts.length - 1;
-  const pos = clamped * totalSegs;
-  const idx = Math.min(totalSegs - 1, Math.floor(pos));
-  const local = pos - idx;
-  const a = pts[idx];
-  const b = pts[idx + 1];
-  return {
-    gx: a.gx + (b.gx - a.gx) * local,
-    gy: a.gy + (b.gy - a.gy) * local,
-    dx: b.gx - a.gx,
-    dy: b.gy - a.gy,
-  };
+  const segLens = [];
+  let totalLen = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const len = Math.hypot(pts[i + 1].gx - pts[i].gx, pts[i + 1].gy - pts[i].gy);
+    segLens.push(len);
+    totalLen += len;
+  }
+  if (totalLen <= 0.0001) return { ...pts[0], dx: 1, dy: 0 };
+  const targetDist = clamped * totalLen;
+  let accum = 0;
+  for (let i = 0; i < segLens.length; i += 1) {
+    const len = segLens[i];
+    if (accum + len >= targetDist || i === segLens.length - 1) {
+      const local = len > 0.0001 ? (targetDist - accum) / len : 0;
+      const a = pts[i];
+      const b = pts[i + 1];
+      return {
+        gx: a.gx + (b.gx - a.gx) * local,
+        gy: a.gy + (b.gy - a.gy) * local,
+        dx: b.gx - a.gx,
+        dy: b.gy - a.gy,
+      };
+    }
+    accum += len;
+  }
+  const last = pts[pts.length - 1];
+  const prev = pts[pts.length - 2];
+  return { gx: last.gx, gy: last.gy, dx: last.gx - prev.gx, dy: last.gy - prev.gy };
 }
 
 function getEffectiveTimeOfDay(pref) {
@@ -1250,7 +1266,7 @@ export default function CozyDepotCanvas({
 
         let drawGx = bay.x;
         let drawGy = bay.y;
-        let flipX = false;
+        let flipX = c.facing === 'SW';
         let driveAlpha = 1;
 
         if (anim && (c.status === 'driving_out' || c.status === 'driving_in')) {
@@ -1260,8 +1276,7 @@ export default function CozyDepotCanvas({
           const sampled = samplePolyline(pts, t);
           drawGx = sampled.gx;
           drawGy = sampled.gy;
-          const vx = sampled.dx - sampled.dy;
-          flipX = anim.kind === 'in' ? vx >= 0 : vx < 0;
+          flipX = Math.abs(sampled.dy) > Math.abs(sampled.dx);
           if (rawT > 0.82 && anim.kind === 'out') driveAlpha = Math.max(0, (1 - rawT) / 0.18);
           if (rawT < 0.18 && anim.kind === 'in') driveAlpha = Math.max(0, rawT / 0.18);
         }

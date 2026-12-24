@@ -722,6 +722,7 @@ export function createInitialDepotState() {
         name: 'Bramble',
         tierId: 'classic',
         bayId: 'bay_1',
+        facing: 'SE',
         status: 'idle',
         routeId: null,
         routeEndsAt: null,
